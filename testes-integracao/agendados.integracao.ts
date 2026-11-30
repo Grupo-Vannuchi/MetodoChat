@@ -974,6 +974,16 @@ describe("com a conta selecionada pelo tombo declarado (a primeira do schema)", 
     expect(arvore).toContain(jaEnviado);
   });
 
+  // O BAIXAR PELO LINK (docs/specs/2026-11-27-baixar-pelo-link.md): o cabeçalho de Publicações leva à página nova,
+  // num botão ao lado do "Criar post". O menu lateral não ganha item (a spec, e o achado 386).
+  test("o cabeçalho de Publicações leva ao Baixar pelo link, ao lado do Criar post", async () => {
+    const linhas = (await arvoreDosAgendados()).split("\n");
+    expect(linhas).toContain("href=/publicar/baixar");
+    expect(linhas).toContain("Baixar pelo link");
+    expect(linhas).toContain("href=/publicar/novo");
+    expect(linhas.indexOf("href=/publicar/baixar")).toBeLessThan(linhas.indexOf("href=/publicar/novo"));
+  });
+
   // AS FRASES MUDARAM DE TELA, E NAO DE DONO. Ate 11/09/2026 elas apareciam na
   // linha da lista; com o calendario, o quadrado do dia mostra hora e forma, e a
   // frase inteira ("Sai em" / "Estava marcado para") mora no DETALHE, que e para

@@ -16,6 +16,7 @@ import {
   link,
   btnGhost,
   btnPrimary,
+  btnSecondary,
   numero,
   pageTitle,
   pageSubtitle,
@@ -332,9 +333,16 @@ export default async function Agendados({
                 : null}
           </p>
         </div>
-        <Link href="/publicar/novo" className={btnPrimary}>
-          Criar post
-        </Link>
+        {/* O BAIXAR PELO LINK mora dentro de Publicações, e não no menu lateral, que já não rola numa janela
+            baixa (o achado 386). O cabeçalho já quebra a linha no celular (`flex-wrap`). */}
+        <div className="flex flex-wrap gap-2">
+          <Link href="/publicar/baixar" className={btnSecondary}>
+            Baixar pelo link
+          </Link>
+          <Link href="/publicar/novo" className={btnPrimary}>
+            Criar post
+          </Link>
+        </div>
       </div>
 
       {aviso && <div className={aviso.tom === "ok" ? alertOk : alertError}>{aviso.texto}</div>}
