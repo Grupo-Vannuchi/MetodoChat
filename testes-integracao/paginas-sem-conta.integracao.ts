@@ -100,6 +100,15 @@ const PAGINAS: Pagina[] = [
     deHoje: ["Nenhuma conta selecionada.", "Conecte uma conta do Instagram em Configuração para publicar pelo painel."],
     vezes: 1,
   },
+  {
+    // O BAIXAR PELO LINK (docs/specs/2026-11-27-baixar-pelo-link.md, o achado 388): sem conta, a página mostra o
+    // `textoSemConta`, como o Novo post. Com conta, o corpo é o `<Baixador>`, que o `textoDaArvore` não abre.
+    nome: "o Baixar pelo link",
+    rota: "/publicar/baixar",
+    abrir: async () => (await import("@/app/publicar/baixar/page")).default(),
+    deHoje: ["Nenhuma conta selecionada.", "Conecte uma conta do Instagram em Configuração para baixar os posts dela."],
+    vezes: 1,
+  },
 ];
 
 const linhasDe = (texto: string) => texto.split("\n").map((l) => l.trim());
