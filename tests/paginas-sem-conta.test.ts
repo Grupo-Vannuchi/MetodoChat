@@ -166,6 +166,7 @@ const PAGINAS = [
   "app/eventos/page.tsx",
   "app/publicar/page.tsx",
   "app/publicar/novo/page.tsx",
+  "app/publicar/baixar/page.tsx",
   "app/bonus/[id]/carrossel/[cid]/revisao.tsx",
 ];
 

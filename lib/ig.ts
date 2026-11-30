@@ -393,6 +393,35 @@ export async function getMediaById(mediaId: string, token: string): Promise<Json
   );
 }
 
+// O BAIXAR PELO LINK (docs/specs/2026-11-27-baixar-pelo-link.md): uma página da lista da conta, só com os três
+// campos que a procura compara, para a página ser leve. O `after` volta só quando a resposta traz `paging.next`:
+// sem ele, a lista acabou. O 100 é o `POSTS_POR_PAGINA` de lib/baixar-pelo-link.ts, e o teste das actions
+// (tests/baixar-pelo-link-acoes.test.ts) confere que os dois são iguais.
+export async function paginaDeMidiasParaProcurar(
+  igUserId: string,
+  token: string,
+  after?: string | null
+): Promise<{ itens: Json[]; after: string | null }> {
+  const depois = after ? `&after=${encodeURIComponent(after)}` : "";
+  const json = await graphFetch(
+    `/${igUserId}/media?fields=id,shortcode,permalink&limit=100${depois}&access_token=${encodeURIComponent(token)}`
+  );
+  const paging = json.paging as { next?: unknown; cursors?: { after?: unknown } } | undefined;
+  const cursor = paging?.cursors?.after;
+  return {
+    itens: (json.data as Json[]) ?? [],
+    after: paging?.next && typeof cursor === "string" ? cursor : null,
+  };
+}
+
+// O post inteiro para baixar: o arquivo, a capa, a legenda e os filhos do carrossel. É relido a cada clique de
+// "Baixar", e não guardado: quanto tempo o endereço do CDN dura não foi medido.
+export async function midiaParaBaixar(mediaId: string, token: string): Promise<Json> {
+  return graphFetch(
+    `/${mediaId}?fields=id,media_type,media_product_type,media_url,thumbnail_url,caption,permalink,shortcode,children{id,media_type,media_url,thumbnail_url}&access_token=${encodeURIComponent(token)}`
+  );
+}
+
 // Stories ativos (últimas 24h) — vivem em outro edge, não em /media.
 export async function getStories(igUserId: string, token: string): Promise<Json[]> {
   const json = await graphFetch(

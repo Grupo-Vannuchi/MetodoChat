@@ -28,7 +28,7 @@ A função que deu origem ao projeto é **"comentário vira DM"**: alguém comen
 | **Automações** (`/automacoes`) | Fluxos de DM disparados por comentário, resposta a story ou DM com palavra-chave. O editor é em blocos, com ramificação, portão (pedir para seguir) e coleta de dados. |
 | **Conversas** (`/conversas`) | A caixa de entrada das DMs, com as não lidas. |
 | **Contatos** (`/contatos`) | Quem interagiu, com categoria, campos coletados e exportação em CSV. |
-| **Publicações** (`/publicar`) | Compor e agendar posts: imagem, carrossel, reels e story no Instagram; texto, imagem, carrossel (como PDF) e vídeo no LinkedIn. Um post pode sair só numa rede ou nas duas. |
+| **Publicações** (`/publicar`) | Compor e agendar posts: imagem, carrossel, reels e story no Instagram; texto, imagem, carrossel (como PDF) e vídeo no LinkedIn. Um post pode sair só numa rede ou nas duas. E baixar as fotos e os vídeos de um post da conta pelo link. |
 | **Bônus e carrosséis** (`/bonus`, `/carrosseis`) | O gerador com IA: escreve o bônus (prompt) e o carrossel, gera a arte e a capa, publica o bônus no Método Labs (outro projeto da casa) e o carrossel no Instagram. |
 | **Desempenho** (`/desempenho`) | Responde "está funcionando?": as mensagens entregues e a fila. |
 | **Atividade** (`/eventos`) | O registro do que aconteceu. |
