@@ -231,7 +231,10 @@ function SidebarBody({
   return (
     <div className="flex h-full flex-col gap-6 py-5">
       <Brand />
-      <div className="flex-1 px-2">
+      {/* O MEIO ROLA, E O PÉ FICA FIXO (o achado 386, docs/specs/2026-12-01-menu-do-celular.md). Sem o
+          `min-h-0`, o `flex-1` não fica menor que os links, e nada rola: numa tela baixa, a troca de conta
+          saía da tela. O `py-1` guarda o anel de foco dos links na borda da área que rola. */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 py-1">
         <NavLinks onNavigate={onNavigate} administrador={login?.administrador ?? false} />
       </div>
       <div className="space-y-1 px-2">
