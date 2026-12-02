@@ -20,6 +20,7 @@ import {
   IconMensagemLink,
   IconCamera,
   IconPessoa,
+  IconBaixar,
 } from "./icons";
 import Progresso from "./publicar/progresso";
 import { itemDoMenuAtivo } from "@/lib/bonus/menu-ativo";
@@ -39,12 +40,17 @@ const NAV_GROUPS: {
     items: [
       { href: "/conversas", label: "Conversas", icon: IconSend },
       // "PUBLICAÇÕES" E NÃO "PUBLICAR", e a troca é de CATEGORIA e não de
-      // gosto: todos os outros oito itens desta barra nomeiam um LUGAR, e este
-      // era o único que nomeava uma AÇÃO. Item de navegação diz onde você está;
-      // botão diz o que acontece. O destino também mudou: era o formulário de
-      // compor, e passou a ser o calendário — ver o cabeçalho de
-      // `app/publicar/page.tsx`.
+      // gosto: os itens desta barra nomeiam um LUGAR, e este era o único que
+      // nomeava uma AÇÃO. Item de navegação diz onde você está; botão diz o que
+      // acontece. O destino também mudou: era o formulário de compor, e passou a
+      // ser o calendário — ver o cabeçalho de `app/publicar/page.tsx`.
+      //
+      // A EXCEÇÃO É O "BAIXAR PELO LINK", logo abaixo (a emenda de 2/12 de
+      // docs/specs/2026-12-01-menu-do-celular.md): ele nomeia uma ação porque é o
+      // nome da página e do botão de Publicações, e o item diz onde a pessoa
+      // chega. Ele está no menu para a ferramenta ficar a um clique.
       { href: "/publicar", label: "Publicações", icon: IconImage },
+      { href: "/publicar/baixar", label: "Baixar pelo link", icon: IconBaixar },
       { href: "/bonus", label: "Bônus", icon: IconMensagemLink },
       { href: "/carrosseis", label: "Carrosséis", icon: IconCamera },
       { href: "/automacoes", label: "Automações", icon: IconZap },
@@ -231,7 +237,10 @@ function SidebarBody({
   return (
     <div className="flex h-full flex-col gap-6 py-5">
       <Brand />
-      <div className="flex-1 px-2">
+      {/* O MEIO ROLA, E O PÉ FICA FIXO (o achado 386, docs/specs/2026-12-01-menu-do-celular.md). Sem o
+          `min-h-0`, o `flex-1` não fica menor que os links, e nada rola: numa tela baixa, a troca de conta
+          saía da tela. O `py-1` guarda o anel de foco dos links na borda da área que rola. */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 py-1 rolagem-fina">
         <NavLinks onNavigate={onNavigate} administrador={login?.administrador ?? false} />
       </div>
       <div className="space-y-1 px-2">

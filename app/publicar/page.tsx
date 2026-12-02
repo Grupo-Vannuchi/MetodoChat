@@ -336,10 +336,10 @@ export default async function Agendados({
         {/* O BAIXAR PELO LINK mora dentro de Publicações, e não no menu lateral, que já não rola numa janela
             baixa (o achado 386). O cabeçalho já quebra a linha no celular (`flex-wrap`). */}
         <div className="flex flex-wrap gap-2">
-          <Link href="/publicar/baixar" className={btnSecondary}>
+          <Link href="/publicar/baixar" className={`${btnSecondary} min-h-11 sm:min-h-[auto]`}>
             Baixar pelo link
           </Link>
-          <Link href="/publicar/novo" className={btnPrimary}>
+          <Link href="/publicar/novo" className={`${btnPrimary} min-h-11 sm:min-h-[auto]`}>
             Criar post
           </Link>
         </div>
