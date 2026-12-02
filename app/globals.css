@@ -276,3 +276,57 @@ input[type="radio"] {
   font-family: var(--font-titulo);
   font-variation-settings: "wdth" 112;
 }
+
+/* A BARRA DE ROLAGEM FINA E APAGADA (a emenda de 2/12 de
+   docs/specs/2026-12-01-menu-do-celular.md): o menu passou a rolar, e a barra
+   clássica do Chrome no Windows, cinza, larga e com setas, aparecia nele com a
+   janela baixa.
+
+   SÓ NO COMPUTADOR (`hover: hover` e `pointer: fine`): numa tela de toque, fica
+   a barra do navegador (na emulação de celular, em 2/12, ela era fina e
+   sobreposta), e uma barra própria poderia ocupar a largura dos links.
+
+   VISÍVEL PARADA, MAIS FORTE COM O MOUSE EM CIMA: parada, a alça é o `quieto` a
+   60% (2,4:1 no claro e 3,4:1 no escuro, sobre a barra lateral); com o mouse em
+   cima da área que rola, o `quieto` cheio. O tema escuro é o `.dark`, como no
+   resto deste arquivo.
+
+   O FIREFOX lê o `scrollbar-color`, e não o `::-webkit-scrollbar`. No Chrome 121
+   ou mais novo, o `scrollbar-color` desliga o `::-webkit-scrollbar` (pela doc do
+   Chrome; a prova mede a largura), e por isso ele fica atrás do `@supports not`. */
+@utility rolagem-fina {
+  @media (hover: hover) and (pointer: fine) {
+    &::-webkit-scrollbar {
+      width: 6px;
+    }
+    &::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    &::-webkit-scrollbar-thumb {
+      border-radius: 9999px;
+      background-color: color-mix(in oklab, var(--color-quieto) 60%, transparent);
+    }
+    &:hover::-webkit-scrollbar-thumb {
+      background-color: var(--color-quieto);
+    }
+    .dark &::-webkit-scrollbar-thumb {
+      background-color: color-mix(in oklab, var(--color-quieto-escuro) 60%, transparent);
+    }
+    .dark &:hover::-webkit-scrollbar-thumb {
+      background-color: var(--color-quieto-escuro);
+    }
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--color-quieto) 60%, transparent) transparent;
+    &:hover {
+      scrollbar-color: var(--color-quieto) transparent;
+    }
+    .dark & {
+      scrollbar-color: color-mix(in oklab, var(--color-quieto-escuro) 60%, transparent) transparent;
+    }
+    .dark &:hover {
+      scrollbar-color: var(--color-quieto-escuro) transparent;
+    }
+  }
+}

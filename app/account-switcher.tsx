@@ -74,7 +74,7 @@ export default function AccountSwitcher({
           {/* O TETO DA LISTA (docs/specs/2026-12-01-menu-do-celular.md): ela abre para cima, e o pé do
               menu fica fixo embaixo, então nada rola para mostrar o que passar do topo da tela. Os 15rem
               cobrem o seletor até o fim da tela (174 px), o mb-2, o Conectar com as bordas e 8 px de folga. */}
-          <ul className="max-h-[min(16rem,calc(100dvh-15rem))] overflow-y-auto py-1">
+          <ul className="max-h-[min(16rem,calc(100dvh-15rem))] overflow-y-auto py-1 rolagem-fina">
             {accounts.map((a) => (
               <li key={a.ig_user_id}>
                 {/* Botão comum + transição: o menu fecha e o seletor já mostra
