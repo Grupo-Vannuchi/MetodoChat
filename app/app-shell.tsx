@@ -20,6 +20,7 @@ import {
   IconMensagemLink,
   IconCamera,
   IconPessoa,
+  IconBaixar,
 } from "./icons";
 import Progresso from "./publicar/progresso";
 import { itemDoMenuAtivo } from "@/lib/bonus/menu-ativo";
@@ -39,12 +40,17 @@ const NAV_GROUPS: {
     items: [
       { href: "/conversas", label: "Conversas", icon: IconSend },
       // "PUBLICAÇÕES" E NÃO "PUBLICAR", e a troca é de CATEGORIA e não de
-      // gosto: todos os outros oito itens desta barra nomeiam um LUGAR, e este
-      // era o único que nomeava uma AÇÃO. Item de navegação diz onde você está;
-      // botão diz o que acontece. O destino também mudou: era o formulário de
-      // compor, e passou a ser o calendário — ver o cabeçalho de
-      // `app/publicar/page.tsx`.
+      // gosto: os itens desta barra nomeiam um LUGAR, e este era o único que
+      // nomeava uma AÇÃO. Item de navegação diz onde você está; botão diz o que
+      // acontece. O destino também mudou: era o formulário de compor, e passou a
+      // ser o calendário — ver o cabeçalho de `app/publicar/page.tsx`.
+      //
+      // A EXCEÇÃO É O "BAIXAR PELO LINK", logo abaixo (a emenda de 2/12 de
+      // docs/specs/2026-12-01-menu-do-celular.md): ele nomeia uma ação porque é o
+      // nome da página e do botão de Publicações, e o item diz onde a pessoa
+      // chega. Ele está no menu para a ferramenta ficar a um clique.
       { href: "/publicar", label: "Publicações", icon: IconImage },
+      { href: "/publicar/baixar", label: "Baixar pelo link", icon: IconBaixar },
       { href: "/bonus", label: "Bônus", icon: IconMensagemLink },
       { href: "/carrosseis", label: "Carrosséis", icon: IconCamera },
       { href: "/automacoes", label: "Automações", icon: IconZap },

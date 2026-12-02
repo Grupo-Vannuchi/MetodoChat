@@ -42,6 +42,14 @@ describe("o item marcado no menu", () => {
     for (const p of ["/carrosseis", "/carrosseis/novo", `/carrosseis/${CARROSSEL}`]) expect(marcados(p)).toEqual(["/carrosseis"]);
   });
 
+  // O BAIXAR PELO LINK NO MENU (a emenda de 2/12 de docs/specs/2026-12-01-menu-do-celular.md): a página do baixar
+  // mora embaixo de Publicações, mas é do item dela. O segmento conta inteiro, como no carrossel de bônus.
+  it("a página do baixar marca só o Baixar pelo link, e o resto de Publicações continua em Publicações", () => {
+    expect(marcados("/publicar/baixar")).toEqual(["/publicar/baixar"]);
+    expect(marcados("/publicar/baixar/x")).toEqual(["/publicar/baixar"]);
+    for (const p of ["/publicar", "/publicar/novo", "/publicar/baixarX"]) expect(marcados(p)).toEqual(["/publicar"]);
+  });
+
   it('o "/" só marca na raiz', () => {
     expect(marcados("/")).toEqual(["/"]);
     expect(marcados("/contatos")).not.toContain("/");
