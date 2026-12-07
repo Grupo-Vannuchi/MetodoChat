@@ -188,7 +188,10 @@ describe("o que a verificação de `public` ainda acusa, e o que ela deixa passa
   test("TABELA QUE SUMIU fica vermelha", async () => {
     const { corte, antes } = await semearEFotografar();
 
-    await sql().query(`drop table events`);
+    // A view auditoria_atividade da 026 lê a events, e o drop sem cascade é recusado (o 548).
+    // O cascade leva a view junto, e o inventário só conta BASE TABLE (banco-descartavel.ts:465):
+    // a perda das tabelas continua sendo só a events.
+    await sql().query(`drop table events cascade`);
 
     const depois = await inventarioDoSchema(banco.nome(), corte);
     const { perdas } = compararInventarios(antes, depois);
