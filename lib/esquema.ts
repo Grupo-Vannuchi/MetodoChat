@@ -315,6 +315,18 @@ const MARCA_DAGUA = {
       // (testes-integracao/conferencia-do-kind.integracao.ts).
       porque: "reescreve a definição de um `check` que já existe (11 tipos -> 12)",
     },
+    {
+      de: "026-auditoria-leitura.sql",
+      // O PAPEL E AS TRÊS VIEWS DA AUDITORIA (docs/specs/2026-12-03-acesso-de-leitura.md), de FEATURE como a 021 e a
+      // 024: só a auditoria os lê, e a partida do painel não depende deles, de propósito. O papel, presença de coluna
+      // não vê; as colunas das views ela vê, mas a partida não as exige. Quem confere o papel e as views em todo deploy
+      // é o scripts/migrar.mjs (testes-integracao/conferencia-da-auditoria.integracao.ts), e o que as views mostram, o
+      // testes-integracao/auditoria-leitura.integracao.ts. AS VIEWS PRENDEM AS COLUNAS QUE LEEM, da queue e da events:
+      // uma migração que apagar uma delas, ou mudar o tipo dela, é recusada pelo banco (a integração cai ao aplicar a
+      // pasta, e o build de produção também): ela tem de recriar a view junto. O 548, o 549 e o 550, do ensaio de 7/12.
+      porque:
+        "papel e três views de FEATURE (só a auditoria os lê): a partida do painel não depende deles, de propósito",
+    },
   ],
   // AS TABELAS QUE NASCEM DEPOIS DA BASE E QUE A PARTIDA EXIGE. A primeira é a dos logins (a 022,
   // docs/specs/2026-11-04-logins.md): ao contrário das tabelas de feature de `naoObservaveis`, sem

@@ -1319,6 +1319,156 @@ for (const { de, oQue, consulta, seSobrar } of ESPERADAS_DADOS) {
   console.log(`CONFERIDO no banco: não sobrou nenhum — ${oQue} (${de})`);
 }
 
+// A SEXTA CONFERÊNCIA: O PAPEL DA AUDITORIA, e ela nasce da `026` (docs/specs/2026-12-03-acesso-de-leitura.md, "A
+// conferência no `scripts/migrar.mjs`").
+//
+// O `auditoria_leitura` é o papel com que a auditoria lê a produção. Esta conferência prova, em todo deploy, que ele
+// continua lendo só as três views da 026. Um item que falha derruba o build NOS DOIS MODOS, como o "MAS DIVERGE" das
+// listas de cima: um papel com mais do que devia é um vazamento que já está aberto, e não um estado que a migração
+// ainda vá consertar.
+//
+// SÓ DEPOIS DE A 026 CONSTAR NO REGISTRO, pelo mesmo motivo do `ESPERADAS_DADOS`: o papel é do servidor inteiro, e
+// num banco em que a 026 ainda não rodou (ou num schema de teste em que outro arquivo a rodou), o papel e as views não
+// estão no estado que esta conferência cobra.
+//
+// O QUE ELA COBRA, item por item da spec:
+//   1. o papel existe, sem superusuário, `bypassrls`, `createrole`, `createdb` e replicação, com o
+//      `connection limit 2` e as três configurações, e não é membro de nenhum papel;
+//   2. no schema, ele lê só as três views, pelo `has_any_column_privilege`, que vê também o GRANT de coluna (o 506);
+//      não pode gravar em nada; não usa nenhuma sequência, porque o `nextval` grava e não volta com o rollback (o
+//      512); e não pode criar objetos no schema;
+//   3. o `anon` e o `authenticated`, onde existirem, não leem as views: é a condição do aviso 0010 do Security
+//      Advisor do Supabase (o 501);
+//   4. o schema `net` do pg_net, SÓ COMO AVISO (o 499): quem para antes de ler é o roteiro de leitura, a cada vez;
+//   5. as funções do schema que o papel executa: uma `security definer` roda como o dono e derruba o build (o 507);
+//      uma `security invoker` roda com as permissões do próprio papel, não abre nada e sai só como aviso, para uma
+//      extensão posta no schema por engano não travar todo deploy.
+// As funções `has_*_privilege` contam também o que vem do `PUBLIC`.
+{
+  const DE = "026-auditoria-leitura.sql";
+  const VIEWS = ["auditoria_atividade", "auditoria_fila", "auditoria_publicacoes"];
+  const CONFIGURACOES = [
+    "default_transaction_read_only=on",
+    "idle_in_transaction_session_timeout=60s",
+    "statement_timeout=15s",
+  ];
+
+  if (!noRegistro.has(DE)) {
+    console.log(
+      `CONFERIDO no banco: o papel auditoria_leitura não foi conferido — ${DE} ainda não consta no registro` +
+        (aplicar ? " — A MIGRAÇÃO NÃO FEZ EFEITO, pare e investigue." : " (esperado no ensaio a seco)")
+    );
+    if (aplicar) falhas++;
+  } else {
+    const erros = [];
+    const [papel] = await sql`
+      select r.rolsuper, r.rolbypassrls, r.rolcreaterole, r.rolcreatedb, r.rolreplication, r.rolconnlimit,
+             coalesce((select array_agg(x order by x)
+                         from pg_db_role_setting s, unnest(s.setconfig) as x
+                        where s.setrole = r.oid and s.setdatabase = 0), '{}') as configuracoes,
+             (select count(*)::int from pg_auth_members m where m.member = r.oid) as membro_de
+        from pg_roles r
+       where r.rolname = 'auditoria_leitura'`;
+
+    if (!papel) {
+      erros.push("o papel não existe");
+    } else {
+      // 1. Os atributos, o limite de conexões, as configurações e os papéis de que ele é membro.
+      for (const atributo of ["rolsuper", "rolbypassrls", "rolcreaterole", "rolcreatedb", "rolreplication"]) {
+        if (papel[atributo]) erros.push(`tem o atributo ${atributo}`);
+      }
+      if (papel.rolconnlimit !== 2) erros.push(`tem o connection limit ${papel.rolconnlimit}, e não 2`);
+      const faltam = CONFIGURACOES.filter((c) => !papel.configuracoes.includes(c));
+      if (faltam.length) erros.push(`não tem as configurações ${faltam.join(", ")}`);
+      if (papel.membro_de) erros.push(`é membro de ${papel.membro_de} papel(is)`);
+
+      // 2. O que ele lê e grava no schema, as sequências e o CREATE.
+      const objetos = await sql`
+        select c.relname as nome,
+               has_any_column_privilege('auditoria_leitura', c.oid, 'SELECT') as le,
+               has_any_column_privilege('auditoria_leitura', c.oid, 'INSERT, UPDATE, REFERENCES')
+                 or has_table_privilege('auditoria_leitura', c.oid,
+                      'INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN') as grava
+          from pg_class c
+         where c.relnamespace = current_schema()::regnamespace
+           and c.relkind in ('r', 'p', 'v', 'm', 'f')
+         order by c.relname`;
+      const le = objetos.filter((o) => o.le).map((o) => o.nome);
+      if (le.join() !== VIEWS.join()) erros.push(`lê ${le.join(", ") || "nada"}, e devia ler só ${VIEWS.join(", ")}`);
+      const grava = objetos.filter((o) => o.grava).map((o) => o.nome);
+      if (grava.length) erros.push(`pode gravar em ${grava.join(", ")}`);
+      const sequencias = (
+        await sql`
+          select c.relname as nome
+            from pg_class c
+           where c.relnamespace = current_schema()::regnamespace
+             and c.relkind = 'S'
+             -- o CASE fica: o has_sequence_privilege dá erro fora de sequência, e o AND não tem ordem (o 540)
+             and case when c.relkind = 'S'
+                      then has_sequence_privilege('auditoria_leitura', c.oid, 'USAGE, SELECT, UPDATE')
+                      else false end
+           order by c.relname`
+      ).map((s) => s.nome);
+      if (sequencias.length) erros.push(`usa as sequências ${sequencias.join(", ")}`);
+      const [{ cria }] = await sql`
+        select has_schema_privilege('auditoria_leitura', current_schema(), 'CREATE') as cria`;
+      if (cria) erros.push("pode criar objetos no schema");
+
+      // 3. A API pública (o 501).
+      const publicos = (
+        await sql`
+          select r.rolname || ' lê ' || v.nome as p
+            from pg_roles r
+            cross join unnest(array['auditoria_atividade', 'auditoria_fila', 'auditoria_publicacoes']) as v(nome)
+           where r.rolname in ('anon', 'authenticated')
+             and to_regclass(v.nome) is not null
+             and has_table_privilege(r.rolname, to_regclass(v.nome), 'SELECT')
+           order by 1`
+      ).map((l) => l.p);
+      if (publicos.length) erros.push(`a API pública alcança as views: ${publicos.join(", ")}`);
+
+      // 4. O schema `net` (o 499), só como aviso.
+      const [net] = await sql`
+        select to_regnamespace('net') is not null as existe,
+               coalesce(has_schema_privilege('auditoria_leitura', to_regnamespace('net'), 'USAGE'), false) as usa`;
+      if (!net.existe) {
+        console.log("CONFERIDO no banco: o schema net não existe, e o papel auditoria_leitura não o alcança (o 499)");
+      } else if (net.usa) {
+        console.log(
+          "AVISO: o papel auditoria_leitura usa o schema net do pg_net (o 499). O roteiro de leitura para antes de " +
+            "ler, e isto vai ao Victor."
+        );
+      } else {
+        console.log("CONFERIDO no banco: o schema net existe, e o papel auditoria_leitura não o usa (o 499)");
+      }
+
+      // 5. As funções do schema que ele executa (o 507).
+      const funcoes = await sql`
+        select p.oid::regprocedure::text as nome, p.prosecdef as definer
+          from pg_proc p
+         where p.pronamespace = current_schema()::regnamespace
+           and has_function_privilege('auditoria_leitura', p.oid, 'EXECUTE')
+         order by 1`;
+      const definer = funcoes.filter((f) => f.definer).map((f) => f.nome);
+      const invoker = funcoes.filter((f) => !f.definer).map((f) => f.nome);
+      if (definer.length) erros.push(`executa funções security definer: ${definer.join(", ")}`);
+      if (invoker.length) {
+        console.log(
+          "AVISO: o papel auditoria_leitura executa funções security invoker do schema (não abrem nada): " +
+            invoker.join(", ")
+        );
+      }
+    }
+
+    if (erros.length) {
+      console.log(`CONFERIDO no banco: o papel auditoria_leitura DIVERGE de ${DE} — ${erros.join("; ")}`);
+      falhas++;
+    } else {
+      console.log(`CONFERIDO no banco: o papel auditoria_leitura confere (${DE}) — lê só ${VIEWS.join(", ")}`);
+    }
+  }
+}
+
 if (!aplicar) console.log("\nNada foi gravado. Rode com --aplicar para valer.");
 
 // O CÓDIGO DE SAÍDA É O QUE SEPARA "SEGUIU" DE "PAROU". Este script é rodado à
