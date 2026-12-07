@@ -68,9 +68,9 @@ Duas regras do dreno que você precisa conhecer:
 
 ### O banco e as migrações
 
-- O esquema vive em `migrations/` (hoje são 26, de `000` a `025`). O `npm run build` aplica as migrações novas com `scripts/migrar.mjs`, **só no deploy de produção**. No preview, o log diz "MIGRAÇÃO PULADA".
+- O esquema vive em `migrations/` (hoje são 27, de `000` a `026`). O `npm run build` aplica as migrações novas com `scripts/migrar.mjs`, **só no deploy de produção**. No preview, o log diz "MIGRAÇÃO PULADA".
 - Uma migração que mexe em DADO não roda no build: ela é aplicada à mão, com a decisão do Victor (veja `docs/deploy/2026-09-23-a-012-sai-do-build.md`).
-- O deploy confere o esquema e escreve "Nada a aplicar: as 26 migrações já constam no registro." quando não há migração nova. Essa frase é conferida depois de todo merge.
+- O deploy confere o esquema e escreve "Nada a aplicar: as 27 migrações já constam no registro." quando não há migração nova. Essa frase é conferida depois de todo merge.
 
 > **O `README.md` está desatualizado em dois pontos:** o banco é o Supabase, e não o Neon; e o esquema NÃO se cria sozinho no `lib/db.ts`: ele vive em `migrations/`. O `COMO-ATUALIZAR.md` descreve um caminho de merge pelo terminal direto na `main`, que esta equipe NÃO usa (veja a regra 1).
 
@@ -129,7 +129,7 @@ As specs e os planos contam o porquê de quase tudo. Antes de mexer numa área, 
 
 - **O DEV** desenha com o Victor, escreve o plano, ensaia, escreve o código, roda os testes, faz os commits e prepara os PRs.
 - **O AUDITOR** não escreve código. Ele lê, mede e reporta: confere cada fase do DEV, lê a produção só para leitura (antes e depois de cada passo que grava), confere os textos de PR e escreve o relatório do dia ao Victor. Nenhum comando que grave roda sem o "pode" dele.
-  - **Como o auditor lê a produção, hoje:** pela Vercel, pelo conector, só com as ferramentas de leitura (os deploys, os registros de build e de execução, e os erros), e nunca promovendo, voltando ou mexendo em variável. O banco de produção, ele só lê quando houver um acesso de leitura, que ainda não existe. Até lá, numa entrega que não muda o app, a leitura da Vercel substitui a da base: ela não vê a fila, mas uma entrega assim não mexe nela (decisão do Victor em 19/11/2026). O plano Hobby guarda os registros de execução por uma hora só.
+  - **Como o auditor lê a produção, hoje:** pela Vercel, pelo conector, só com as ferramentas de leitura (os deploys, os registros de build e de execução, e os erros), e nunca promovendo, voltando ou mexendo em variável. O banco de produção, ele lê pelo papel `auditoria_leitura` (a migração 026), que só enxerga três views da fila e dos eventos, com o roteiro `scripts/auditoria-ler.mjs` e a URL guardada fora do repositório (docs/specs/2026-12-03-acesso-de-leitura.md). O papel só entra depois do passo do Victor no painel do Supabase. Até lá, numa entrega que não muda o app, a leitura da Vercel substitui a da base: ela não vê a fila, mas uma entrega assim não mexe nela (decisão do Victor em 19/11/2026). O plano Hobby guarda os registros de execução por uma hora só.
 
 Os dois são parceiros, e não adversários. O objetivo é a entrega sair certa.
 
@@ -213,7 +213,7 @@ O Vinícius, autor da maior parte do código, deixou cinco pontos sobre o que fa
 
 ### O que vem a seguir, nesta ordem
 
-1. **O teste final do vídeo no LinkedIn, na produção.** O vídeo foi para a produção em 17/11 (PR #38), e a primeira hora passou limpa. Falta publicar um vídeo de 30 s nas duas redes pela produção, que deve sair sozinho pelos tiques, em 5 partes. É o único caminho que o preview não alcança. O Victor clica, e o auditor acompanha. O teste espera um acesso de leitura da produção para o auditor, que ainda não existe.
+1. **O teste final do vídeo no LinkedIn, na produção.** O vídeo foi para a produção em 17/11 (PR #38), e a primeira hora passou limpa. Falta publicar um vídeo de 30 s nas duas redes pela produção, que deve sair sozinho pelos tiques, em 5 partes. É o único caminho que o preview não alcança. O Victor clica, e o auditor acompanha a fila pelo acesso de leitura da produção (docs/specs/2026-12-03-acesso-de-leitura.md), depois do passo do Victor no painel do Supabase.
 2. **O LinkedIn no carrossel do gerador:** hoje o carrossel do gerador sai só no Instagram.
 3. **As outras redes.** Uma pesquisa de 06/11, ainda a conferir, aponta que o TikTok veta ferramenta de agência, que o X cobra por post e que o YouTube só aceita vídeo. Cada rede começa por um desenho com o Victor.
 
