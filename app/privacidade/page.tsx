@@ -11,18 +11,22 @@ export default async function PrivacidadePage() {
     <article className="mx-auto max-w-2xl space-y-4 text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
       <h1 className="titulo text-2xl font-bold text-zinc-900 dark:text-zinc-100">Política de Privacidade</h1>
 
+      {/* A PROSPECÇÃO POR RAMO (docs/specs/2026-12-08-prospeccao-por-ramo.md, parte 4): os três trechos com o texto
+          aprovado. O painel atende várias contas, e o `owner` ficou só no "Contato". */}
       <p>
-        Este aplicativo é uma ferramenta de automação de uso pessoal, operada pelo titular de{" "}
-        {owner}: quando alguém comenta uma palavra-chave em um post, responde a um story ou envia
-        uma mensagem, o aplicativo envia uma mensagem direta automática em nome da conta conectada.
+        Este aplicativo é uma ferramenta de automação para contas profissionais do Instagram conectadas a este
+        painel: quando alguém comenta uma palavra-chave em um post, responde a um story ou envia uma mensagem, o
+        aplicativo envia uma mensagem direta automática em nome da conta conectada.
       </p>
 
       <h2 className="titulo text-lg font-semibold text-zinc-900 dark:text-zinc-100">Dados coletados</h2>
       <p>
-        Para funcionar, o aplicativo recebe da API oficial do Instagram (Meta Platforms) e armazena:
-        o identificador público e o nome de usuário de quem interage com a conta conectada, o texto
-        de comentários e mensagens recebidos, e os horários dessas interações. Nenhum outro dado do
-        Instagram é coletado. Não coletamos senhas, e-mails, telefones nem dados de navegação.
+        Para funcionar, o aplicativo recebe da API oficial do Instagram (Meta Platforms) e armazena, de quem
+        interage com a conta conectada: o identificador, o nome de usuário, o nome e a foto do perfil; o texto de
+        comentários e mensagens recebidos; e os horários dessas interações. Quando a automação pede para seguir a
+        conta, o aplicativo também consulta se a pessoa já segue. Quando uma automação faz uma pergunta na
+        conversa, o aplicativo guarda a resposta que a pessoa escreve, como o nome, o e-mail, o telefone, a data de
+        nascimento ou o ramo de atuação. Não coletamos senhas nem dados de navegação.
       </p>
 
       {/* O LINKEDIN (docs/specs/2026-11-06-linkedin-no-perfil.md, §7). O "Desconectar" diz o que faz e o que não
@@ -41,9 +45,14 @@ export default async function PrivacidadePage() {
 
       <h2 className="titulo text-lg font-semibold text-zinc-900 dark:text-zinc-100">Uso dos dados</h2>
       <p>
-        Os dados são usados exclusivamente para enviar as respostas automáticas configuradas pelo
-        administrador e para exibir um histórico simples no painel privado. Os dados não são
-        vendidos, compartilhados nem usados para publicidade.
+        Os dados são usados para enviar as respostas automáticas configuradas pelo administrador e para mostrar o
+        histórico e a lista de contatos no painel privado. O que a pessoa escreve quando a automação pergunta (como
+        o nome, o e-mail, o telefone e o ramo de atuação) pode ser exportado pelo titular da conta conectada para
+        entrar em contato com ela, inclusive com ofertas, pelos canais que ela informou. As planilhas podem levar
+        também a categoria que a equipe marca em cada contato no painel. O nome de usuário, o nome e a foto do perfil
+        do Instagram servem só para as mensagens e para o painel. As planilhas exportadas ficam sob a
+        responsabilidade do titular da conta conectada: o pedido de exclusão apaga os dados deste aplicativo, mas não
+        as cópias que ele já tenha baixado. Os dados não são vendidos.
       </p>
 
       <h2 className="titulo text-lg font-semibold text-zinc-900 dark:text-zinc-100">Armazenamento</h2>
