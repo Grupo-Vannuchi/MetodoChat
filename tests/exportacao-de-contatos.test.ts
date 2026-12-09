@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { CAMPOS, type Campo } from "@/lib/campos";
+import { CAMPOS, formaDaChave, normalizarChaveLivre, type Campo } from "@/lib/campos";
 import { type FiltroDeCategoria } from "@/lib/categorias";
 import {
   cell,
@@ -20,6 +20,8 @@ import {
   contatoExportavelDaLinha,
   colunasDoCsvCompleto,
   csvCompletoDeContatos,
+  CHAVE_DO_RAMO,
+  ramoDoContato,
   type ContatoExportavel,
   type Recorte,
 } from "@/lib/exportacao-de-contatos";
@@ -1117,5 +1119,60 @@ describe("linhaDaListaDeEmail — a coluna que falta não sai calada", () => {
     delete linha.campos;
     delete linha.categoria;
     expect(() => linhaDaListaDeEmail(linha)).toThrow(/campos, categoria/);
+  });
+});
+
+// ------------------------------------------------------------
+// O RAMO — a busca acha quem escreveu o ramo na DM (docs/specs/2026-12-08-prospeccao-por-ramo.md, parte 1).
+//
+// O RAMO VEM DO BLOCO "Pedir outro dado", com o nome do campo "Ramo": a resposta fica no registro, sob a chave
+// `ramo`. Com outro nome, a busca não acha — é o que a caixa do desenho disse ao Victor, e o primeiro caso abaixo
+// prende a ligação entre o nome e a chave.
+// ------------------------------------------------------------
+describe("o ramo — a chave, a leitura e a busca", () => {
+  const TUDO: FiltroDeCategoria = { tipo: "tudo" };
+  const usuarios = (l: ContatoExportavel[]) => l.map((c) => c.username);
+
+  it("a chave do ramo é a forma de “Ramo”, e o nome não colide com o sistema", () => {
+    expect(CHAVE_DO_RAMO).toBe("ramo");
+    expect(formaDaChave("Ramo")).toBe(CHAVE_DO_RAMO);
+    expect(normalizarChaveLivre("Ramo")).toBe(CHAVE_DO_RAMO);
+    // O PREÇO DA CONVENÇÃO, escrito: outro nome dá outra chave, e a busca não a lê.
+    expect(formaDaChave("Ramo de atuação")).not.toBe(CHAVE_DO_RAMO);
+  });
+
+  it("`ramoDoContato` lê só a chave `ramo`, aparada, e devolve vazio sem ela", () => {
+    expect(ramoDoContato({ campos: { ramo: coletado("  Advocacia  ") } })).toBe("Advocacia");
+    expect(ramoDoContato({ campos: { cidade: coletado("Santos") } })).toBe("");
+    expect(ramoDoContato({ campos: {} })).toBe("");
+    expect(ramoDoContato({ campos: null })).toBe("");
+    expect(ramoDoContato({ campos: { ramo: coletado("   ") } })).toBe("");
+  });
+
+  const lista = [
+    contato({ username: "um", name: "Um", campos: { ramo: coletado("Advocacia") } }),
+    contato({ username: "dois", name: "Dois", campos: { ramo: coletado("advogado") } }),
+    contato({ username: "tres", name: "Três", campos: { ramo: coletado("Saúde") } }),
+    contato({ username: "quatro", name: "Quatro", campos: { cidade: coletado("Advocacia") } }),
+  ];
+
+  it("a busca acha pelo ramo do registro", () => {
+    expect(usuarios(peneirar(lista, { filtro: TUDO, busca: "advo" }))).toEqual(["um", "dois"]);
+    expect(usuarios(peneirar(lista, { filtro: TUDO, busca: "saude" }))).toEqual(["tres"]);
+  });
+
+  it("uma resposta em OUTRA chave livre não entra na busca", () => {
+    // "quatro" tem "Advocacia" sob a chave `cidade`: a busca olha só o ramo, como a caixa "Ramo" prometeu.
+    expect(usuarios(peneirar(lista, { filtro: TUDO, busca: "advocacia" }))).toEqual(["um"]);
+  });
+
+  it("a categoria e o ramo valem juntos", () => {
+    const comCategoria = [
+      contato({ username: "a", categoria: "clientes", campos: { ramo: coletado("Advocacia") } }),
+      contato({ username: "b", categoria: null, campos: { ramo: coletado("Advocacia") } }),
+    ];
+    expect(
+      usuarios(peneirar(comCategoria, { filtro: { tipo: "uma", nome: "clientes" }, busca: "advo" }))
+    ).toEqual(["a"]);
   });
 });

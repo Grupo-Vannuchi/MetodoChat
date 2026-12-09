@@ -604,7 +604,7 @@ export default async function ContatosPage({
               name="q"
               defaultValue={busca ?? ""}
               maxLength={BUSCA_MAX}
-              placeholder="Buscar por @, nome ou e-mail…"
+              placeholder="Buscar por @, nome, e-mail ou ramo…"
               className={`${input} max-w-xs flex-1`}
             />
             <button type="submit" className={btnGhost}>

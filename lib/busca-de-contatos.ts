@@ -62,12 +62,17 @@ function semAcento(s: string): string {
  * passaria a saber de `jsonb`, de catálogo e de variável para responder uma
  * pergunta que não é dele — e o e-mail teria uma SEGUNDA leitura, aqui dentro,
  * além da que o corte e o arquivo usam. A busca continua sendo "este texto casa
- * com estes três campos?", e é só isso que ela precisa saber.
+ * com estes campos?" (quatro desde 8/12/2026, com o ramo), e é só isso que ela
+ * precisa saber.
  */
 export type ContatoBuscavel = {
   username: string | null;
   name: string | null;
   email: string | null;
+  // O RAMO QUE A PESSOA ESCREVEU NA DM (docs/specs/2026-12-08-prospeccao-por-ramo.md), JÁ RESOLVIDO, como o e-mail:
+  // quem o lê do registro é `ramoDoContato` (lib/exportacao-de-contatos.ts), por dentro de `peneirar`. Este arquivo
+  // continua sem saber que existe registro.
+  ramo: string | null;
 };
 
 /**
@@ -78,13 +83,17 @@ export type ContatoBuscavel = {
  * que a lista de e-mail usa). Procurar só pelo @ obrigaria a saber o @, que é
  * justamente o que não se sabe de cor.
  *
+ * O QUARTO, DESDE 8/12/2026, É O RAMO (docs/specs/2026-12-08-prospeccao-por-ramo.md): não é um jeito de lembrar de
+ * alguém, e sim de achar um GRUPO — "advo" acha quem respondeu "advocacia" e quem respondeu "advogado". O preço, dito
+ * ao Victor na caixa do desenho: "advo" acha também quem tem "advo" no @ ou no nome.
+ *
  * `includes` E NÃO "começa com": ninguém lembra do começo de um @ de empresa
  * ("alliancejiujitsusantos" se acha por "jiujitsu").
  */
 export function casaComBusca(c: ContatoBuscavel, termo: string): boolean {
   const alvo = semAcento(termo);
   if (alvo === "") return true;
-  return [c.username, c.name, c.email].some(
+  return [c.username, c.name, c.email, c.ramo].some(
     (campo) => typeof campo === "string" && semAcento(campo).includes(alvo)
   );
 }

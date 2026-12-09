@@ -288,6 +288,23 @@ export function temEmail(contato: ContatoComEmail): boolean {
   return emailDoContato(contato) !== "";
 }
 
+/**
+ * A CHAVE DO RAMO NO REGISTRO — a forma de "Ramo", o nome do campo que a spec manda dar ao bloco "Pedir outro dado"
+ * (docs/specs/2026-12-08-prospeccao-por-ramo.md). Com outro nome ("Ramo de atuação" vira `ramo_de_atuacao`), a busca
+ * não acha, e a tela não avisa: é a regra que a caixa do desenho disse ao Victor. O caso que prende a ligação entre o
+ * nome e a chave (`formaDaChave("Ramo")`) está em tests/exportacao-de-contatos.test.ts.
+ */
+export const CHAVE_DO_RAMO = "ramo";
+
+/**
+ * O RAMO QUE A PESSOA ESCREVEU, OU TEXTO VAZIO — irmã de `emailDoContato`, e pelo mesmo motivo: quem decide qual valor
+ * vale é `lib/variables.ts` (`valorDaVariavel`, que, para uma chave que não é variável fixa, devolve o valor do
+ * registro, aparado). Esta função só faz a pergunta.
+ */
+export function ramoDoContato(contato: ContatoComEmail): string {
+  return valorDaVariavel(CHAVE_DO_RAMO, contextoDoContato(contato));
+}
+
 /** O endereço que o botão carrega — a escrita, do lado da tela. */
 export function urlDaExportacao(base: string, recorte: Recorte): string {
   // A categoria vai pelo MESMO `urlComFiltro` das fichas da lista: é ele que
@@ -314,7 +331,9 @@ export function urlDaExportacao(base: string, recorte: Recorte): string {
  * da tela (app/contatos/page.tsx), e ler as duas na mesma ordem nos dois lugares
  * é o que faz a comparação ser possível.
  *
- * O E-MAIL ENTREGUE A `casaComBusca` É RESOLVIDO AQUI, e não lido de `c.email`.
+ * O E-MAIL ENTREGUE A `casaComBusca` É RESOLVIDO AQUI, e não lido de `c.email`. O RAMO TAMBÉM (8/12/2026, a
+ * prospecção por ramo): `ramoDoContato` o lê do registro, pela mesma regra, e `lib/busca-de-contatos.ts` continua sem
+ * saber que existe registro.
  * `lib/busca-de-contatos.ts` é texto e aritmética, sem um import — é o que
  * permite a ele não saber que existe banco, `jsonb` ou catálogo. Ensiná-lo a ler
  * o registro custaria essa propriedade e poria uma SEGUNDA leitura do e-mail
@@ -328,7 +347,10 @@ export function peneirar<T extends ContatoDaTela>(contatos: T[], recorte: Recort
   const busca = recorte.busca;
   if (!busca) return naCategoria;
   return naCategoria.filter((c) =>
-    casaComBusca({ username: c.username, name: c.name, email: emailDoContato(c) }, busca)
+    casaComBusca(
+      { username: c.username, name: c.name, email: emailDoContato(c), ramo: ramoDoContato(c) },
+      busca
+    )
   );
 }
 
