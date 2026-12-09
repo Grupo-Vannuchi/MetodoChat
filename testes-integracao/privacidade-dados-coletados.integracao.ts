@@ -10,13 +10,16 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { bancoDescartavel } from "./harness";
 
 type ModuloPrivacidade = typeof import("@/app/privacidade/page");
+type ModuloExclusao = typeof import("@/app/exclusao-de-dados/page");
 
 bancoDescartavel();
 
 let privacidade: ModuloPrivacidade;
+let exclusao: ModuloExclusao;
 
 beforeAll(async () => {
   privacidade = await import("@/app/privacidade/page");
+  exclusao = await import("@/app/exclusao-de-dados/page");
 });
 
 // O `renderToStaticMarkup` troca as aspas por entidade; o texto lido é o que a pessoa vê.
@@ -69,5 +72,21 @@ describe("a política nova, nos três trechos que mudaram", () => {
     );
     expect(t).toContain("Você pode solicitar a exclusão dos seus dados a qualquer momento.");
     expect(t).toContain("Dúvidas sobre esta política: envie uma mensagem direta no Instagram para");
+  });
+});
+
+// A PÁGINA DE EXCLUSÃO MANDA PARA A POLÍTICA (o 624; a caixa "Exclusão", 8/12/2026): a lista do que o aplicativo
+// guarda mora num lugar só. A frase de antes dizia que ele guarda "apenas" o identificador, o nome de usuário e as
+// mensagens, e contradizia a política nova.
+describe("a página de exclusão de dados, com a política nova", () => {
+  it("manda para a política, com o link, e não repete a lista", async () => {
+    const html = renderToStaticMarkup(await exclusao.default());
+    const t = texto(html);
+    expect(t).toContain(
+      "O que este aplicativo guarda de quem interage com a conta conectada, e para que serve, está na Política " +
+        "de Privacidade, em /privacidade"
+    );
+    expect(html).toContain('href="/privacidade"');
+    expect(t).not.toContain("armazena apenas");
   });
 });
