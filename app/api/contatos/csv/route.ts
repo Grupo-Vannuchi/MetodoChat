@@ -13,30 +13,37 @@ import {
   nomeDoArquivo,
 } from "@/lib/exportacao-de-contatos";
 
-// A LISTA DE E-MAIL — e o CONTEÚDO deste arquivo não muda, por decisão do dono.
+// A LISTA DE E-MAIL — e a MONTAGEM deste arquivo não muda, por decisão do dono.
 //
-// O que ele monta continua sendo exatamente o que sempre montou: duas colunas
-// (Nome, E-mail), só quem tem e-mail, separador ";" e BOM de UTF-8. O que
+// O que ele monta continua sendo a forma de sempre: duas colunas
+// (Nome, E-mail), só quem tem e-mail, separador ";" e BOM de UTF-8. Desde
+// 8/12/2026, o Nome é o que a pessoa informou na DM, e não mais o nome do perfil
+// do Instagram (docs/specs/2026-12-08-prospeccao-por-ramo.md, a caixa "Botões":
+// a regra "Data:" da Meta). O que
 // mudou foi ONDE isso é decidido: a montagem, o escape, o nome do arquivo e as
 // duas peneiras saíram daqui para `lib/exportacao-de-contatos.ts`, que é puro e
 // tem caso — inclusive um que compara os BYTES deste arquivo.
 //
-// A ÚNICA EXCEÇÃO À PROMESSA DE BYTE, e ela é do dono: a neutralização de
-// fórmula de planilha (`neutralizarFormula`, no módulo). O nome do perfil vem
-// de DM do Instagram, e um nome que começa com `=` é executado pelo Excel ao
-// abrir o arquivo na máquina do marketing. A restrição do dono era sobre
-// CONTEÚDO — quais contatos, quais colunas —, e ela cede aqui; os dois arquivos
-// neutralizam pela MESMA `cell`, porque tratar o mesmo dado de dois jeitos era
-// o defeito maior. Só muda a linha cujo nome começa com `=`, `+`, `-`, `@`,
-// TAB ou CR.
+// AS DUAS EXCEÇÕES À PROMESSA DE BYTE, e as duas são do dono. A primeira é a
+// neutralização de fórmula de planilha (`neutralizarFormula`, no módulo): o
+// nome vem de DM do Instagram, e um nome que começa com `=` é executado pelo
+// Excel ao abrir o arquivo na máquina do marketing. A restrição do dono era
+// sobre CONTEÚDO — quais contatos, quais colunas —, e ela cede aqui; os três
+// arquivos neutralizam pela MESMA `cell`, porque tratar o mesmo dado de dois
+// jeitos era o defeito maior. Só muda a linha cujo nome começa com `=`, `+`,
+// `-`, `@`, TAB ou CR. A segunda, desde 8/12/2026, é o próprio Nome, contada no
+// começo deste comentário: os bytes do Nome mudam em toda linha, e a montagem
+// não.
 //
 // A MUDANÇA É JUSTAMENTE O QUE PRENDE A PROMESSA. Este handler começa em
 // `sessaoDoCookie`, e sessão não se forja: teste de integração nenhum alcança o
 // que vem depois. Enquanto o conteúdo do arquivo era montado aqui dentro,
 // "não muda nem um byte" era uma frase sem ninguém conferindo — e é por haver
 // quem confira que a exceção de segurança acima pôde ser feita de propósito, e
-// medida, em vez de acontecer calada. O botão novo ("Exportar todos os dados",
-// app/api/contatos/csv-completo/route.ts) reusa a mesma `cell` em vez de copiá-la.
+// medida, em vez de acontecer calada. Os outros dois botões ("Exportar todos os
+// dados", app/api/contatos/csv-completo/route.ts, e, desde 8/12/2026, "Exportar
+// para prospecção", app/api/contatos/csv-prospeccao/route.ts) reusam a mesma
+// `cell` em vez de copiá-la.
 //
 // -----------------------------------------------------------------------------
 // A PARTE 2 MUDOU DE ONDE O E-MAIL SAI, E NÃO O QUE O ARQUIVO É.
@@ -142,11 +149,11 @@ export async function GET(req: NextRequest) {
   // quem decide é uma função de JS. Trocar isso por um `where` que soubesse ler
   // `campos` seria escrever a regra pela TERCEIRA vez, agora em jsonb.
   const todos = (await sql().query(
-    // `username` E `name` VEM SEPARADOS, e nao so o `nome` colapsado: e o que
-    // permite `casaComBusca` procurar pelos MESMOS tres campos que a tabela
-    // procura. Com o coalesce sozinho, buscar pelo @ de alguem que TEM nome
-    // falharia aqui e funcionaria na tela — duas buscas com o mesmo nome
-    // devolvendo conjuntos diferentes.
+    // `username` E `name` VEM SEPARADOS: e o que permite `casaComBusca` procurar
+    // pelos MESMOS campos que a tabela procura (o @, o nome, o e-mail e o ramo,
+    // estes dois resolvidos de `campos` por `peneirar`). O `nome` colapsado, um
+    // `coalesce` dos dois, saiu em 8/12/2026: o Nome do arquivo e o que a pessoa
+    // informou, e ele sai de `campos`.
     //
     // `c.campos` ENTROU COM O PASSO 1: é de lá que sai o e-mail que vale. Sem
     // ela o arquivo inteiro sai VAZIO de e-mail, em silêncio — e o `as` NÃO pega
@@ -158,8 +165,7 @@ export async function GET(req: NextRequest) {
     // ninguém a lê, e trazê-la aqui prenderia o arquivo do marketing a uma
     // coluna que o Passo 2b vai derrubar. A guarda de baixo deixou de exigi-la
     // no mesmo gesto — as duas listas são uma só promessa.
-    `select coalesce(nullif(c.name, ''), c.username) as nome,
-            c.username, c.name, c.campos, c.categoria
+    `select c.username, c.name, c.campos, c.categoria
      from contacts c
      where c.account_id = $1
      order by c.first_contact_at desc`,
