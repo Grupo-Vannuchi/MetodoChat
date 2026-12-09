@@ -200,3 +200,53 @@ describe("a frase e o botão, sobre o mesmo clique", () => {
     expect(montar(TUDO, null).botao.hasAttribute("download")).toBe(true);
   });
 });
+
+// O BOTÃO DA PROSPECÇÃO (docs/specs/2026-12-08-prospeccao-por-ramo.md, parte 2), na MESMA faixa: a frase ao lado dele
+// é a mesma, e por isso a regra de 11/09/2026 vale para ele também. Cada caso monta a faixa de novo, dentro do próprio
+// container, pelo mesmo motivo de `montar`.
+describe("o botão da prospecção, sobre o mesmo clique", () => {
+  function montarComProspeccao(filtro: FiltroDeCategoria, busca: string | null) {
+    const { container } = render(
+      <FaixaDaExportacaoCompleta tela={recortarTela(TODOS, filtro, busca)} />
+    );
+    const tela = within(container);
+    return {
+      frase: tela.getByText(/neste recorte/),
+      botao: tela.getByRole("link", { name: "Exportar para prospecção" }),
+      nota: tela.getByText(/A planilha de prospecção leva só o que a pessoa escreveu/),
+    };
+  }
+
+  it("aponta para a rota da prospecção", () => {
+    const { botao } = montarComProspeccao(TUDO, null);
+    expect(new URL(botao.getAttribute("href") ?? "", "http://x").pathname).toBe("/api/contatos/csv-prospeccao");
+  });
+
+  it("o arquivo traz as pessoas que a frase contou, nos quatro recortes", () => {
+    const casos = [
+      { filtro: TUDO, busca: null, esperado: 3 },
+      { filtro: ALUNO, busca: null, esperado: 2 },
+      { filtro: ALUNO, busca: "maria", esperado: 1 },
+      { filtro: TUDO, busca: "maria", esperado: 2 },
+    ] as const;
+    for (const { filtro, busca, esperado } of casos) {
+      const { frase, botao } = montarComProspeccao(filtro, busca);
+      const rotulo = `filtro ${JSON.stringify(filtro)} e busca ${JSON.stringify(busca)}`;
+      expect(numeroDaFrase(frase), `a frase conta errado com ${rotulo}`).toBe(esperado);
+      expect(
+        quemOArquivoTraria(botao),
+        `com ${rotulo}, o arquivo da prospecção tem de trazer a mesma gente que a frase conta`
+      ).toHaveLength(esperado);
+    }
+  });
+
+  it("baixa o arquivo, e não navega para ele", () => {
+    expect(montarComProspeccao(TUDO, null).botao.hasAttribute("download")).toBe(true);
+  });
+
+  it("a nota diz o que a planilha leva", () => {
+    expect(montarComProspeccao(TUDO, null).nota.textContent).toBe(
+      "A planilha de prospecção leva só o que a pessoa escreveu: nome informado, e-mail, telefone e ramo."
+    );
+  });
+});

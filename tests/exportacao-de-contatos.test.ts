@@ -22,6 +22,7 @@ import {
   csvCompletoDeContatos,
   CHAVE_DO_RAMO,
   ramoDoContato,
+  csvDaProspeccao,
   type ContatoExportavel,
   type Recorte,
 } from "@/lib/exportacao-de-contatos";
@@ -1174,5 +1175,86 @@ describe("o ramo — a chave, a leitura e a busca", () => {
     expect(
       usuarios(peneirar(comCategoria, { filtro: { tipo: "uma", nome: "clientes" }, busca: "advo" }))
     ).toEqual(["a"]);
+  });
+});
+
+// ------------------------------------------------------------
+// A PLANILHA DA PROSPECÇÃO — só o que a pessoa escreveu (docs/specs/2026-12-08-prospeccao-por-ramo.md, parte 2).
+//
+// O PONTO DA PLANILHA É O QUE ELA NÃO LEVA: pela regra "Data:" da Meta (Developer Policy, seção 5), o @ e o nome do
+// perfil só servem às mensagens. O terceiro caso abaixo é o que prende isso.
+// ------------------------------------------------------------
+describe("csvDaProspeccao — só o que a pessoa escreveu", () => {
+  const linhas = (csv: string) => csv.split("\r\n");
+  const cabecalho = (csv: string) => linhas(csv)[0].replace(/^\uFEFF/, "").split(";");
+
+  it("as quatro colunas, nesta ordem, com estes cabeçalhos", () => {
+    expect(cabecalho(csvDaProspeccao([]))).toEqual([
+      "Nome informado",
+      "E-mail",
+      "Telefone / WhatsApp",
+      "Ramo",
+    ]);
+  });
+
+  it("cada célula sai do registro", () => {
+    const csv = csvDaProspeccao([
+      contato({
+        campos: {
+          nome_informado: coletado("Ana"),
+          email: coletado("ana@email.com"),
+          telefone: coletado("11999990000"),
+          ramo: coletado("Advocacia"),
+        },
+      }),
+    ]);
+    expect(linhas(csv)[1]).toBe("Ana;ana@email.com;11999990000;Advocacia");
+  });
+
+  it("o @ e o nome do perfil não ficam no arquivo, mesmo que o contato chegue com eles", () => {
+    const csv = csvDaProspeccao([
+      contato({ username: "perfil.de.instagram", name: "Nome Do Perfil", campos: { ramo: coletado("Saúde") } }),
+    ]);
+    expect(csv).not.toContain("perfil.de.instagram");
+    expect(csv).not.toContain("Nome Do Perfil");
+    expect(linhas(csv)[1]).toBe(";;;Saúde");
+  });
+
+  it("uma resposta em outra chave livre não vira coluna", () => {
+    const csv = csvDaProspeccao([contato({ campos: { cidade: coletado("Santos"), ramo: coletado("Beleza") } })]);
+    expect(csv).not.toContain("cidade");
+    expect(csv).not.toContain("Santos");
+  });
+
+  // A MESMA REGRA DA FRASE E DO BOTÃO (11/09/2026): a frase da faixa conta o recorte inteiro, e este arquivo também.
+  it("uma linha por contato, mesmo sem nada respondido", () => {
+    expect(linhas(csvDaProspeccao([contato(), contato(), contato()]))).toHaveLength(4);
+  });
+
+  it("a fórmula é neutralizada também aqui", () => {
+    const csv = csvDaProspeccao([contato({ campos: { ramo: coletado("=1+1") } })]);
+    expect(linhas(csv)[1]).toBe(";;;'=1+1");
+  });
+
+  it("sem ninguém, sobra só o cabeçalho", () => {
+    expect(csvDaProspeccao([])).toBe("\uFEFFNome informado;E-mail;Telefone / WhatsApp;Ramo");
+  });
+
+  // O CASO QUE ACUSA RÓTULO DIGITADO NO CÓDIGO, como o do arquivo completo: um campo com a mesma `chave` e outro
+  // `rotulo` separa "leu o catálogo" de "escreveu o de hoje".
+  it("o cabeçalho das três do catálogo é o `rotulo` do campo que chegou", () => {
+    const renomeado: Campo = { ...campo("telefone"), rotulo: "Zapzap do lead" };
+    expect(cabecalho(csvDaProspeccao([], [campo("nome_informado"), campo("email"), renomeado]))).toEqual([
+      "Nome informado",
+      "E-mail",
+      "Zapzap do lead",
+      "Ramo",
+    ]);
+  });
+
+  it("o nome do arquivo começa com `prospeccao-`", () => {
+    expect(nomeDoArquivo("prospeccao", "conta", { tipo: "tudo" }, "2026-12-08")).toBe(
+      "prospeccao-conta-2026-12-08.csv"
+    );
   });
 });

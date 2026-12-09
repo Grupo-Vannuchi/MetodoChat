@@ -15,7 +15,7 @@
 // devolve.
 //
 // -----------------------------------------------------------------------------
-// SÃO DOIS BOTÕES, E O ANTIGO NÃO MUDA — decisão do dono.
+// SÃO TRÊS BOTÕES, E O ANTIGO NÃO MUDA — decisão do dono.
 //
 //   "Exportar CSV" (seção "Com e-mail") é A LISTA DE E-MAIL: duas colunas, só
 //     quem tem e-mail, e o CONTEÚDO dele — quais contatos, quais colunas — não
@@ -35,8 +35,11 @@
 //   "Exportar todos os dados" leva TODO contato do recorte, tenha e-mail ou
 //     não, com as colunas do catálogo (lib/campos.ts) e os campos livres que o
 //     próprio marketing nomeou. `csvCompletoDeContatos`.
+//   "Exportar para prospecção" (8/12/2026, docs/specs/2026-12-08-prospeccao-por-ramo.md)
+//     leva TODO contato do recorte, mas só com o que a pessoa escreveu: o nome
+//     informado, o e-mail, o telefone e o ramo. `csvDaProspeccao`.
 //
-// OS DOIS RESPEITAM AS MESMAS DUAS PENEIRAS (`peneirar`) e montam o link pela
+// OS TRÊS RESPEITAM AS MESMAS DUAS PENEIRAS (`peneirar`) e montam o link pela
 // MESMA função (`urlDaExportacao`). Duas regras iguais escritas em lugares
 // diferentes são duas regras para manter iguais, e foi assim que a tela e o
 // arquivo divergiram em 11/09/2026.
@@ -922,6 +925,71 @@ export function csvCompletoDeContatos(
     ...contatos.map((contato) => {
       const ctx = contextoDoContato(contato);
       return colunas.map((coluna) => coluna.valor(ctx, contato));
+    }),
+  ]);
+}
+
+// -----------------------------------------------------------------------------
+// O BOTÃO DA PROSPECÇÃO — só o que a pessoa escreveu
+// (docs/specs/2026-12-08-prospeccao-por-ramo.md, parte 2).
+
+/**
+ * As três chaves do catálogo que a planilha da prospecção leva, NESTA ORDEM: a
+ * caixa "Planilha" listou o nome informado, o e-mail e o telefone. O cabeçalho
+ * de cada uma é o `rotulo` dela, lido do catálogo por `colunasDoCatalogo`, como
+ * no arquivo completo.
+ */
+const CHAVES_DA_PROSPECCAO = ["nome_informado", "email", "telefone"];
+
+/**
+ * As quatro colunas da planilha da prospecção: as três do catálogo e o ramo.
+ *
+ * O RAMO TEM O CABEÇALHO ESCRITO À MÃO, como a "Categoria": no arquivo
+ * completo, a coluna de uma chave livre se chama pela chave (`ramo`), e aqui a
+ * caixa "Planilha" pediu o ramo como coluna de nome próprio. O VALOR é o de
+ * `colunaDeCampoLivre`, o mesmo do arquivo completo.
+ *
+ * NENHUMA COLUNA DO PERFIL, e é o ponto da planilha: pela regra "Data:" da Meta
+ * (Developer Policy, seção 5), o que vem do Instagram sobre a pessoa — o @, o
+ * nome e a foto do perfil — só serve às mensagens; o que ela escreveu na
+ * conversa fica fora da regra.
+ */
+function colunasDaProspeccao(catalogo: Campo[]): ColunaDoCsv[] {
+  const doCatalogo = CHAVES_DA_PROSPECCAO.flatMap((chave) => {
+    const achado = catalogo.find((c) => c.chave === chave);
+    return achado ? [achado] : [];
+  });
+  return [
+    ...colunasDoCatalogo(doCatalogo),
+    { ...colunaDeCampoLivre(CHAVE_DO_RAMO), cabecalho: "Ramo" },
+  ];
+}
+
+/**
+ * O ARQUIVO DO BOTÃO "Exportar para prospecção".
+ *
+ * TODO CONTATO DO RECORTE ENTRA, como no arquivo completo: a frase da faixa
+ * conta o recorte inteiro, e os botões ao lado dela têm de baixar o mesmo
+ * número de pessoas (a regra de 11/09/2026). Quem não respondeu sai com as
+ * células vazias, que numa planilha é o que se filtra.
+ *
+ * CADA LINHA É MONTADA SÓ COM O REGISTRO: o contexto e o contato que as colunas
+ * recebem não têm o @, o nome do perfil nem a categoria, mesmo que o contato
+ * chegue com eles. É defesa a mais, e não tem teste que a acuse sozinha (o
+ * 604): sem uma coluna do perfil, nenhuma coluna lê o @. Quem prova que o
+ * arquivo sai sem o @ é o caso das colunas, em tests/exportacao-de-contatos.test.ts.
+ */
+export function csvDaProspeccao(
+  contatos: { campos: unknown }[],
+  catalogo: Campo[] = CAMPOS
+): string {
+  const colunas = colunasDaProspeccao(catalogo);
+  return montarCsv([
+    colunas.map((c) => c.cabecalho),
+    ...contatos.map(({ campos }) => {
+      const soORegistro: ContatoExportavel = { username: null, name: null, categoria: null, campos };
+      const ctx = contextoDoContato(soORegistro);
+      return colunas.map((coluna) => coluna.valor(ctx, soORegistro));
     }),
   ]);
 }
