@@ -14,14 +14,17 @@ import {
 
 // "EXPORTAR TODOS OS DADOS" — o segundo botão, e o que ele leva.
 //
-// SÃO DOIS BOTÕES SEPARADOS, por decisão do dono: "Exportar CSV" (a rota vizinha,
+// SÃO BOTÕES SEPARADOS, por decisão do dono: "Exportar CSV" (a rota vizinha,
 // `../csv`) continua sendo A LISTA DE E-MAIL, com duas colunas e só quem tem
-// e-mail, e o CONTEÚDO dele não muda. Este leva TODO contato do recorte, tenha
-// e-mail ou não, com as colunas do catálogo (lib/campos.ts) e os campos livres
-// que o próprio marketing nomeou.
+// e-mail, e "Exportar para prospecção" (`../csv-prospeccao`, desde 8/12/2026)
+// leva só o que a pessoa escreveu. Este leva TODO contato do recorte, tenha
+// e-mail ou não, com a categoria, as colunas do catálogo (lib/campos.ts) e os
+// campos livres que o próprio marketing nomeou; desde 8/12/2026, sem o @ e o
+// nome do perfil (a regra "Data:" da Meta,
+// docs/specs/2026-12-08-prospeccao-por-ramo.md).
 //
-// O QUE OS DOIS COMPARTILHAM, ALÉM DAS PENEIRAS, é a neutralização de fórmula
-// de planilha: ela mora dentro da `cell` do módulo, então nenhum dos dois
+// O QUE OS TRÊS COMPARTILHAM, ALÉM DAS PENEIRAS, é a neutralização de fórmula
+// de planilha: ela mora dentro da `cell` do módulo, então nenhum dos três
 // arquivos pode ganhar ou perder a proteção sozinho. As colunas deste aqui são
 // as mais expostas — a resposta do campo livre é texto que o lead digitou numa
 // DM, e o arquivo é aberto com dois cliques na máquina do marketing.
@@ -55,8 +58,8 @@ export async function GET(req: NextRequest) {
   // qualquer campo que a automação tenha perguntado.
   //
   // `username` e `name` vêm separados porque `casaComBusca` procura pelos
-  // MESMOS três campos que a tabela da tela procura — o terceiro é o e-mail, e
-  // ele é RESOLVIDO de `campos` por `peneirar`, não selecionado; `categoria`
+  // MESMOS campos que a tabela da tela procura — o e-mail e o ramo são
+  // RESOLVIDOS de `campos` por `peneirar`, não selecionados; `categoria`
   // porque é por ela que `contatosDoFiltro` peneira; `campos` é o `jsonb` cru,
   // lido por `lerCampos` dentro do módulo. `account_id` fecha a consulta na
   // conta selecionada, como toda consulta desta base.
@@ -93,9 +96,10 @@ export async function GET(req: NextRequest) {
   // diferentes são duas regras para manter iguais.
   const csv = csvCompletoDeContatos(peneirar(todos, recorte));
 
-  // O PREFIXO `contatos-` separa este arquivo do `emails-` na pasta de
-  // downloads — os dois botões exportam recortes diferentes da mesma tela, e
-  // dois arquivos de nome idêntico não teriam como ser distinguidos sem abrir.
+  // O PREFIXO `contatos-` separa este arquivo do `emails-` e, desde 8/12/2026,
+  // do `prospeccao-` na pasta de downloads — os três botões exportam recortes
+  // diferentes da mesma tela, e arquivos de nome idêntico não teriam como ser
+  // distinguidos sem abrir.
   // Brasília, não UTC: exportar às 22h nomeava o arquivo com a data de amanhã.
   const nome = nomeDoArquivo(
     "contatos",

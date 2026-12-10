@@ -16,10 +16,16 @@ import {
 // mesma disciplina de `parseFilters`: o que passa daqui decide o que a tela
 // mostra.
 
-const quem = (username: string | null, name: string | null, email: string | null = null) => ({
+const quem = (
+  username: string | null,
+  name: string | null,
+  email: string | null = null,
+  ramo: string | null = null
+) => ({
   username,
   name,
   email,
+  ramo,
 });
 
 describe("normalizarBusca", () => {
@@ -84,6 +90,37 @@ describe("casaComBusca", () => {
 
   it("termo vazio casa com todo mundo — é a tela sem busca", () => {
     expect(casaComBusca(quem(null, null), "")).toBe(true);
+  });
+
+  // O RAMO (docs/specs/2026-12-08-prospeccao-por-ramo.md): o quarto campo, e o único que acha um GRUPO, e não uma
+  // pessoa. Ele chega resolvido, como o e-mail: quem o lê do registro é `ramoDoContato`.
+  it("acha pelo ramo que a pessoa escreveu", () => {
+    const c = quem("perfil.qualquer", "Fulana", null, "Advocacia trabalhista");
+    expect(casaComBusca(c, "advocacia")).toBe(true);
+    expect(casaComBusca(c, "trabalhista")).toBe(true);
+    expect(casaComBusca(c, "saude")).toBe(false);
+  });
+
+  // O EXEMPLO DA CAIXA "Ramo" (o 593): "advoc" não acha "advogado", porque advoGado tem g onde advoCacia tem c.
+  it("“advo” acha “advocacia” e “advogado”, e “advoc” só acha “advocacia”", () => {
+    const advocacia = quem("a.um", "Um", null, "advocacia");
+    const advogado = quem("a.dois", "Dois", null, "Advogado");
+    expect(casaComBusca(advocacia, "advo")).toBe(true);
+    expect(casaComBusca(advogado, "advo")).toBe(true);
+    expect(casaComBusca(advocacia, "advoc")).toBe(true);
+    expect(casaComBusca(advogado, "advoc")).toBe(false);
+  });
+
+  it("o acento sai dos DOIS lados também no ramo", () => {
+    const c = quem("b.um", "Bia", null, "Saúde e estética");
+    expect(casaComBusca(c, "saude")).toBe(true);
+    expect(casaComBusca(c, "estética")).toBe(true);
+  });
+
+  it("ramo nulo não quebra nem casa por acidente", () => {
+    const c = quem("c.um", "Caio", null, null);
+    expect(casaComBusca(c, "advocacia")).toBe(false);
+    expect(() => casaComBusca(c, "advocacia")).not.toThrow();
   });
 });
 

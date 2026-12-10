@@ -5,12 +5,13 @@ import {
 } from "@/lib/exportacao-de-contatos";
 import { btnGhost, muted } from "../ui";
 
-// A FAIXA DE "EXPORTAR TODOS OS DADOS" — a frase e o botão, num componente só.
+// A FAIXA DE "EXPORTAR TODOS OS DADOS" — a frase e o botão, num componente só. Desde 8/12/2026, com o segundo botão,
+// o "Exportar para prospecção" (docs/specs/2026-12-08-prospeccao-por-ramo.md), e a nota do que ele leva.
 //
 // POR QUE ELA SAIU DE `page.tsx`: para o teste de DOM alcançar a faixa sem
 // montar a página inteira. `ContatosPage` é `async`, consulta o Postgres e lê a
 // conta selecionada — `testes-dom/` roda offline, em jsdom, sem banco —, e as
-// duas rotas de exportação começam em `sessaoDoCookie`, que teste nenhum desta
+// três rotas de exportação começam em `sessaoDoCookie`, que teste nenhum desta
 // base atravessa. Era esse o buraco: a regra mais importante desta tela não
 // tinha rede DO LADO DA TELA, e a revisão de 23/09/2026 provou plantando o
 // defeito de 11/09/2026 aqui dentro — ele passou por `tsc`, `eslint`, 1804
@@ -114,13 +115,27 @@ export function FaixaDaExportacaoCompleta({ tela }: { tela: TelaDeContatos<Conta
         {achados.length} {achados.length === 1 ? "pessoa" : "pessoas"} neste recorte — com
         e-mail ou sem, com tudo que as automações já coletaram
       </p>
-      <a
-        href={urlDaExportacao("/api/contatos/csv-completo", recorte)}
-        className={btnGhost}
-        download
-      >
-        Exportar todos os dados
-      </a>
+      <div className="flex flex-wrap items-center gap-2">
+        <a
+          href={urlDaExportacao("/api/contatos/csv-completo", recorte)}
+          className={btnGhost}
+          download
+        >
+          Exportar todos os dados
+        </a>
+        {/* O BOTÃO DA PROSPECÇÃO: o MESMO recorte, pela MESMA `urlDaExportacao`, e por isso a frase ao lado conta as
+            pessoas dele também. */}
+        <a
+          href={urlDaExportacao("/api/contatos/csv-prospeccao", recorte)}
+          className={btnGhost}
+          download
+        >
+          Exportar para prospecção
+        </a>
+      </div>
+      <p className={`w-full text-xs ${muted}`}>
+        A planilha de prospecção leva só o que a pessoa escreveu: nome informado, e-mail, telefone e ramo.
+      </p>
     </div>
   );
 }

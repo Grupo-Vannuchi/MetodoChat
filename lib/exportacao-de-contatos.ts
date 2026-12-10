@@ -1,12 +1,13 @@
-// O QUE DECIDE O ARQUIVO CSV — os dois botões de exportar, num módulo PURO.
+// O QUE DECIDE O ARQUIVO CSV — os três botões de exportar, num módulo PURO.
 //
 // MÓDULO PURO, e sem `server-only` de propósito, pela mesma disciplina de
 // `lib/campos.ts` e `lib/categorias.ts`: a suíte padrão (vitest.config.ts) não
 // tem banco nem DOM, e é ali que este arquivo precisa rodar.
 //
-// E AQUI A PUREZA NÃO É ESTILO, É A ÚNICA REDE POSSÍVEL. As duas rotas de
-// exportação (`app/api/contatos/csv/route.ts` e
-// `app/api/contatos/csv-completo/route.ts`) começam em `sessaoDoCookie`, e
+// E AQUI A PUREZA NÃO É ESTILO, É A ÚNICA REDE POSSÍVEL. As três rotas de
+// exportação (`app/api/contatos/csv/route.ts`,
+// `app/api/contatos/csv-completo/route.ts` e, desde 8/12/2026,
+// `app/api/contatos/csv-prospeccao/route.ts`) começam em `sessaoDoCookie`, e
 // sessão não se forja: nenhum teste de integração desta base alcança o que elas
 // fazem depois dessa linha. O comentário da rota antiga já dizia isso, e o que
 // ele descrevia como "o que dava para prender puro está preso" era pouco — o
@@ -15,28 +16,36 @@
 // devolve.
 //
 // -----------------------------------------------------------------------------
-// SÃO DOIS BOTÕES, E O ANTIGO NÃO MUDA — decisão do dono.
+// SÃO TRÊS BOTÕES, E NENHUM LEVA O @ NEM O NOME DO PERFIL — decisão do Victor,
+// em 8/12/2026 (docs/specs/2026-12-08-prospeccao-por-ramo.md, a caixa "Botões").
+// O porquê é a regra "Data:" da Meta (Developer Policy, seção 5): o que vem do
+// Instagram sobre a pessoa só serve às mensagens; o que ela escreveu, não.
 //
 //   "Exportar CSV" (seção "Com e-mail") é A LISTA DE E-MAIL: duas colunas, só
-//     quem tem e-mail, e o CONTEÚDO dele — quais contatos, quais colunas — não
-//     muda nem um byte. `csvDaListaDeEmail`, abaixo, é a MONTAGEM daquele
-//     arquivo, e o caso byte a byte de tests/exportacao-de-contatos.test.ts é a
-//     única coisa nesta base capaz de acusar uma mudança nela;
-//     `listaDeEmailDaTela` é o CONTEÚDO — quem entra e com que e-mail — e tem o
+//     quem tem e-mail. A MONTAGEM dele não muda: `csvDaListaDeEmail`, abaixo, e
+//     o caso byte a byte de tests/exportacao-de-contatos.test.ts, a única coisa
+//     nesta base capaz de acusar uma mudança nela. O CONTEÚDO é
+//     `listaDeEmailDaTela` — quem entra, com que nome e com que e-mail — e tem o
 //     caso byte a byte do arquivo inteiro, do recorte ao CSV.
-//     A EXCEÇÃO, DECIDIDA PELO DONO DEPOIS, é a neutralização de fórmula
-//     (`neutralizarFormula`): ela muda os bytes da linha cujo nome COMEÇA com
-//     `=`, `+`, `-`, `@`, TAB ou CR, e vale para os dois arquivos pela MESMA
-//     função — o porquê está escrito nela.
+//     O COMBINADO DE SETEMBRO ERA QUE NEM O CONTEÚDO MUDAVA, e ele cedeu duas
+//     vezes, as duas por decisão do dono: a neutralização de fórmula
+//     (`neutralizarFormula`), que muda os bytes da linha cujo nome COMEÇA com
+//     `=`, `+`, `-`, `@`, TAB ou CR, pela MESMA função nos arquivos; e, em
+//     8/12/2026, o NOME, que era o do perfil do Instagram (ou o @) e passou a
+//     ser o que a pessoa informou na DM (`nomeInformadoDoContato`).
 //     "QUEM TEM E-MAIL" DEIXOU DE SER `where c.email is not null`, e a troca é
 //     o Passo 1 da Parte 2: o corte é `temEmail`, em JS, o mesmo da seção da
 //     tela onde este botão mora — ver o que saiu da rota, com a medição, em
 //     app/api/contatos/csv/route.ts.
 //   "Exportar todos os dados" leva TODO contato do recorte, tenha e-mail ou
-//     não, com as colunas do catálogo (lib/campos.ts) e os campos livres que o
-//     próprio marketing nomeou. `csvCompletoDeContatos`.
+//     não, com a categoria, as colunas do catálogo (lib/campos.ts) e os campos
+//     livres que o próprio marketing nomeou; desde 8/12/2026, sem as duas
+//     colunas do perfil. `csvCompletoDeContatos`.
+//   "Exportar para prospecção" (8/12/2026, docs/specs/2026-12-08-prospeccao-por-ramo.md)
+//     leva TODO contato do recorte, mas só com o que a pessoa escreveu: o nome
+//     informado, o e-mail, o telefone e o ramo. `csvDaProspeccao`.
 //
-// OS DOIS RESPEITAM AS MESMAS DUAS PENEIRAS (`peneirar`) e montam o link pela
+// OS TRÊS RESPEITAM AS MESMAS DUAS PENEIRAS (`peneirar`) e montam o link pela
 // MESMA função (`urlDaExportacao`). Duas regras iguais escritas em lugares
 // diferentes são duas regras para manter iguais, e foi assim que a tela e o
 // arquivo divergiram em 11/09/2026.
@@ -86,11 +95,12 @@ const FIM_DE_LINHA = "\r\n";
 const ABRE_FORMULA = /^[=+\-@\t\r]/;
 
 /**
- * A NEUTRALIZAÇÃO DA FÓRMULA — e por que ela vale para OS DOIS ARQUIVOS.
+ * A NEUTRALIZAÇÃO DA FÓRMULA — e por que ela vale para OS TRÊS ARQUIVOS.
  *
- * O DADO DESTAS COLUNAS VEM DE DM DO INSTAGRAM: o nome do perfil, o @ e, desde
- * a coleta de dados, a resposta que o próprio lead digitou num campo que o
- * marketing inventou. É entrada não confiável por definição, e o arquivo é
+ * O DADO DESTAS COLUNAS VEM DE DM DO INSTAGRAM: a resposta que o próprio lead
+ * digitou, num campo do catálogo ou num que o marketing inventou (até
+ * 8/12/2026, também o nome do perfil e o @, que saíram das planilhas). É
+ * entrada não confiável por definição, e o arquivo é
  * aberto com dois cliques na máquina de quem trabalha aqui. Um nome como
  * `=HYPERLINK("http://…"&A1,"clique")` manda a planilha inteira embora, e o
  * Excel o executa ao ABRIR — ninguém precisa clicar em nada.
@@ -109,7 +119,7 @@ const ABRE_FORMULA = /^[=+\-@\t\r]/;
  * na máquina do marketing para preservar a pontuação de um nome raro) não é uma
  * troca que alguém faria de propósito.
  *
- * ELA MORA DENTRO DE `cell`, E É POR ISSO QUE OS DOIS ARQUIVOS A GANHAM JUNTOS.
+ * ELA MORA DENTRO DE `cell`, E É POR ISSO QUE OS TRÊS ARQUIVOS A GANHAM JUNTOS.
  * A decisão do dono de o arquivo antigo "não mudar nem um byte" era sobre
  * CONTEÚDO — quais contatos, quais colunas — e cede aqui, por decisão dele:
  * tratar o MESMO dado de dois jeitos em dois arquivos seria a regra com dois
@@ -157,12 +167,13 @@ export function apelidoDoRecorte(nome: string | null): string {
 }
 
 /**
- * O nome do arquivo baixado — o mesmo molde para os dois botões.
+ * O nome do arquivo baixado — o mesmo molde para os três botões.
  *
- * O PREFIXO É O QUE OS DISTINGUE na pasta de downloads (`emails-…` e
- * `contatos-…`), e ele é parâmetro e não constante porque os dois arquivos são
- * coisas diferentes: um é a lista de e-mail, o outro é o dado inteiro. O resto
- * — a conta, o apelido do recorte, o dia — é igual, e por isso mora num lugar
+ * O PREFIXO É O QUE OS DISTINGUE na pasta de downloads (`emails-…`,
+ * `contatos-…` e, desde 8/12/2026, `prospeccao-…`), e ele é parâmetro e não
+ * constante porque os três arquivos são coisas diferentes: a lista de e-mail, o
+ * dado inteiro e a planilha de prospecção. O resto — a conta, o apelido do
+ * recorte, o dia — é igual, e por isso mora num lugar
  * só: o nome do arquivo antigo tem caso byte a byte no teste, e é ele que
  * garante que a extração não o mudou.
  */
@@ -288,6 +299,33 @@ export function temEmail(contato: ContatoComEmail): boolean {
   return emailDoContato(contato) !== "";
 }
 
+/**
+ * A CHAVE DO RAMO NO REGISTRO — a forma de "Ramo", o nome do campo que a spec manda dar ao bloco "Pedir outro dado"
+ * (docs/specs/2026-12-08-prospeccao-por-ramo.md). Com outro nome ("Ramo de atuação" vira `ramo_de_atuacao`), a busca
+ * não acha, e a tela não avisa: é a regra que a caixa do desenho disse ao Victor. O caso que prende a ligação entre o
+ * nome e a chave (`formaDaChave("Ramo")`) está em tests/exportacao-de-contatos.test.ts.
+ */
+export const CHAVE_DO_RAMO = "ramo";
+
+/**
+ * O RAMO QUE A PESSOA ESCREVEU, OU TEXTO VAZIO — irmã de `emailDoContato`, e pelo mesmo motivo: quem decide qual valor
+ * vale é `lib/variables.ts` (`valorDaVariavel`, que, para uma chave que não é variável fixa, devolve o valor do
+ * registro, aparado). Esta função só faz a pergunta.
+ */
+export function ramoDoContato(contato: ContatoComEmail): string {
+  return valorDaVariavel(CHAVE_DO_RAMO, contextoDoContato(contato));
+}
+
+/**
+ * O NOME QUE A PESSOA INFORMOU, OU TEXTO VAZIO — irmã de `emailDoContato` e de `ramoDoContato`. A chave é a do campo
+ * do catálogo (`nome_informado`, o bloco "Pedir nome"), escrita aqui como o `emailDoContato` escreve a dele, e lida
+ * pela mesma regra de `lib/variables.ts`. É ela, e não o nome do perfil do Instagram, que vai às planilhas desde
+ * 8/12/2026 (docs/specs/2026-12-08-prospeccao-por-ramo.md, a caixa "Botões").
+ */
+export function nomeInformadoDoContato(contato: ContatoComEmail): string {
+  return valorDaVariavel("nome_informado", contextoDoContato(contato));
+}
+
 /** O endereço que o botão carrega — a escrita, do lado da tela. */
 export function urlDaExportacao(base: string, recorte: Recorte): string {
   // A categoria vai pelo MESMO `urlComFiltro` das fichas da lista: é ele que
@@ -314,7 +352,9 @@ export function urlDaExportacao(base: string, recorte: Recorte): string {
  * da tela (app/contatos/page.tsx), e ler as duas na mesma ordem nos dois lugares
  * é o que faz a comparação ser possível.
  *
- * O E-MAIL ENTREGUE A `casaComBusca` É RESOLVIDO AQUI, e não lido de `c.email`.
+ * O E-MAIL ENTREGUE A `casaComBusca` É RESOLVIDO AQUI, e não lido de `c.email`. O RAMO TAMBÉM (8/12/2026, a
+ * prospecção por ramo): `ramoDoContato` o lê do registro, pela mesma regra, e `lib/busca-de-contatos.ts` continua sem
+ * saber que existe registro.
  * `lib/busca-de-contatos.ts` é texto e aritmética, sem um import — é o que
  * permite a ele não saber que existe banco, `jsonb` ou catálogo. Ensiná-lo a ler
  * o registro custaria essa propriedade e poria uma SEGUNDA leitura do e-mail
@@ -328,7 +368,10 @@ export function peneirar<T extends ContatoDaTela>(contatos: T[], recorte: Recort
   const busca = recorte.busca;
   if (!busca) return naCategoria;
   return naCategoria.filter((c) =>
-    casaComBusca({ username: c.username, name: c.name, email: emailDoContato(c) }, busca)
+    casaComBusca(
+      { username: c.username, name: c.name, email: emailDoContato(c), ramo: ramoDoContato(c) },
+      busca
+    )
   );
 }
 
@@ -380,7 +423,7 @@ export function peneirar<T extends ContatoDaTela>(contatos: T[], recorte: Recort
  * corte (`comEmail`/`semEmail`) nem a busca conseguem perguntar qual é o e-mail
  * desta pessoa — os dois voltariam a olhar a coluna, que é justamente o que este
  * passo tira do caminho. Quem a consulta esquecer de trazer `c.campos` não
- * compila: o tipo a exige, e as duas rotas e a página já a selecionam.
+ * compila: o tipo a exige, e as três rotas e a página já a selecionam.
  *
  * E O `email` SAIU DA INTERSEÇÃO NO PASSO 2a. Ele vinha de `ContatoBuscavel`
  * (lib/busca-de-contatos.ts) e de `ContatoComEmail`, e nos dois casos era a
@@ -399,7 +442,7 @@ export type ContatoDaTela = Pick<ContatoBuscavel, "username" | "name"> &
  * porque separados eles são quatro coisas para manter iguais.
  */
 export type TelaDeContatos<T extends ContatoDaTela> = {
-  /** O que os DOIS botões de exportar carregam no link. */
+  /** O que os TRÊS botões de exportar carregam no link. */
   recorte: Recorte;
   /** Quem o recorte deixa — o conjunto da LEITURA, e o que a faixa conta. */
   achados: T[];
@@ -447,7 +490,7 @@ export function recortarTela<T extends ContatoDaTela>(
   busca: string | null
 ): TelaDeContatos<T> {
   const recorte: Recorte = { filtro, busca };
-  // PELA MESMA `peneirar` DAS DUAS ROTAS, e nunca um `filter` equivalente
+  // PELA MESMA `peneirar` DAS TRÊS ROTAS, e nunca um `filter` equivalente
   // escrito aqui: duas regras iguais em lugares diferentes são duas regras para
   // manter iguais, e foi assim que a tela e o arquivo divergiram em 11/09/2026.
   const achados = peneirar(contatos, recorte);
@@ -477,13 +520,14 @@ export function recortarTela<T extends ContatoDaTela>(
 }
 
 // -----------------------------------------------------------------------------
-// O BOTÃO ANTIGO — a lista de e-mail, exatamente como sempre foi.
+// O BOTÃO ANTIGO — a lista de e-mail, com a montagem de sempre e, desde
+// 8/12/2026, com o nome que a pessoa informou.
 
 /** O que a lista de e-mail precisa de cada linha, e nada mais. */
 export type ContatoDaListaDeEmail = { nome: string | null; email: string };
 
 /**
- * O ARQUIVO DO BOTÃO "Exportar CSV" — duas colunas, e o conteúdo dele não muda.
+ * O ARQUIVO DO BOTÃO "Exportar CSV" — duas colunas, e a montagem dele não muda.
  *
  * Ele veio para cá do JSX da rota não para mudar, mas justamente para PARAR de
  * poder mudar sem ninguém ver: aqui ele tem um caso que compara os bytes.
@@ -495,8 +539,10 @@ export type ContatoDaListaDeEmail = { nome: string | null; email: string };
  * começo perigoso ganham a apóstrofe.
  *
  * OS DOIS CABEÇALHOS SÃO ESCRITOS À MÃO, e continuam sendo, de propósito.
- * "Nome" aqui não é o rótulo de um campo do catálogo — é o `coalesce(name,
- * username)` que a consulta desta rota monta. E "E-mail", que POR ACASO é igual
+ * "Nome" aqui não é o rótulo de um campo do catálogo: era o `coalesce(name,
+ * username)` que a consulta da rota montava, e desde 8/12/2026 é o nome que a
+ * pessoa informou (`listaDeEmailDaTela`), sob o mesmo cabeçalho, para o arquivo
+ * não mudar de forma. E "E-mail", que POR ACASO é igual
  * ao `rotulo` do campo `email`, tem de ficar preso ao que já está no ar: se um
  * dia o catálogo renomear aquele rótulo, este arquivo não pode acompanhar.
  * Este é o arquivo congelado; quem lê o catálogo é o outro.
@@ -555,21 +601,28 @@ export function csvDaListaDeEmail(contatos: ContatoDaListaDeEmail[]): string {
  *
  * O ARQUIVO CONTINUA SENDO O MESMO ARQUIVO: `csvDaListaDeEmail` não mudou uma
  * linha, e o caso que compara os bytes dela segue exatamente como estava.
+ *
+ * E O NOME DA CÉLULA É `nomeInformadoDoContato`, desde 8/12/2026: era o nome do
+ * perfil do Instagram (ou o @), que a consulta montava, e pela regra "Data:" da
+ * Meta ele só serve às mensagens (docs/specs/2026-12-08-prospeccao-por-ramo.md,
+ * a caixa "Botões"). Quem não informou o nome sai com a célula vazia.
  */
-export function listaDeEmailDaTela<T extends ContatoDaTela & { nome: string | null }>(
+export function listaDeEmailDaTela<T extends ContatoDaTela>(
   tela: TelaDeContatos<T>
 ): ContatoDaListaDeEmail[] {
-  return tela.comEmail.map((c) => ({ nome: c.nome, email: emailDoContato(c) }));
+  return tela.comEmail.map((c) => ({ nome: nomeInformadoDoContato(c), email: emailDoContato(c) }));
 }
 
-/** O que a lista de e-mail precisa da consulta — as seis, e todas são usadas. */
-export type LinhaDaListaDeEmail = ContatoDaTela & { nome: string | null };
+/** O que a lista de e-mail precisa da consulta — as quatro, e todas são usadas. */
+export type LinhaDaListaDeEmail = ContatoDaTela;
 
 // A COLUNA `email` SAIU DESTA LISTA NO PASSO 2a, junto com o `c.email` do
 // `select` da rota. Ela era a fonte de ontem; hoje o e-mail sai de `campos`, e
 // exigir da consulta uma coluna que ninguém lê é exigir que ela continue
 // existindo — exatamente o que o Passo 2b vai derrubar.
-const COLUNAS_DA_LISTA_DE_EMAIL = ["nome", "username", "name", "campos", "categoria"] as const;
+// O `nome` SAIU EM 8/12/2026, junto com o `coalesce` do `select` da rota: o nome
+// do arquivo é o que a pessoa informou, e ele sai de `campos`.
+const COLUNAS_DA_LISTA_DE_EMAIL = ["username", "name", "campos", "categoria"] as const;
 
 /**
  * A LINHA DO BANCO LIDA COMO LINHA DA LISTA DE E-MAIL.
@@ -588,11 +641,11 @@ const COLUNAS_DA_LISTA_DE_EMAIL = ["nome", "username", "name", "campos", "catego
  * por isso que a medição virou função: comentário que mente sobre a própria rede
  * é pior que comentário nenhum.
  *
- * AS CINCO COLUNAS SÃO TODAS USADAS, e é o que torna honesto exigir as cinco:
- * `nome` é a primeira coluna do arquivo; `username`, `name` e o e-mail
- * resolvido são os três campos da busca; `campos` é de onde o e-mail sai; e
- * `categoria` é a peneira do recorte. Eram SEIS até o Passo 2a — a sexta era a
- * coluna `email`, e o e-mail resolvido já não vem dela.
+ * AS QUATRO COLUNAS SÃO TODAS USADAS, e é o que torna honesto exigir as quatro:
+ * `username` e `name` são campos da busca; `campos` é de onde saem o e-mail, o
+ * ramo e o nome informado; e `categoria` é a peneira do recorte. Eram SEIS até o
+ * Passo 2a (a sexta era a coluna `email`) e CINCO até 8/12/2026 (a quinta era o
+ * `nome`, o nome do perfil que a consulta montava).
  *
  * `in`, E NÃO "TEM VALOR": coluna presente e nula é o normal desta tabela — a
  * maioria dos contatos não tem categoria, e muitos não têm e-mail. O que se
@@ -614,7 +667,6 @@ export function linhaDaListaDeEmail(linha: Record<string, unknown>): LinhaDaList
     );
   }
   return {
-    nome: linha.nome as string | null,
     username: linha.username as string | null,
     name: linha.name as string | null,
     campos: linha.campos,
@@ -695,26 +747,10 @@ export type ColunaDoCsv = {
   valor: (ctx: VariableContext, contato: ContatoExportavel) => string;
 };
 
-// AS COLUNAS DE QUEM É A PESSOA SAEM DE `VARIABLES` (lib/variables.ts) — o
-// rótulo E o valor, do mesmo dono.
-//
-// São as duas variáveis do PERFIL que identificam alguém numa planilha: o nome
-// completo (que já cai no @ quando não há nome público, como na tela) e o @.
-// `first_name` fica de fora porque é recorte do nome completo — numa planilha
-// seria uma coluna que não acrescenta dado nenhum.
-//
-// LIDAS DA LISTA, E NÃO ESCRITAS AQUI: o rótulo "Username (@)" e a regra "sem
-// nome público, vale o @" já têm dono, e reescrevê-los seria a segunda verdade
-// que esta base persegue em toda parte. Se uma dessas duas chaves mudar de nome
-// lá, a coluna some daqui — e o caso "a ordem é: quem é a pessoa, a categoria, o
-// catálogo…" (tests/exportacao-de-contatos.test.ts) fica vermelho, que é
-// exatamente o aviso que se quer.
-const CHAVES_DO_PERFIL_NA_PLANILHA = ["full_name", "username"];
-
-const COLUNAS_DO_PERFIL: ColunaDoCsv[] = CHAVES_DO_PERFIL_NA_PLANILHA.flatMap((chave) => {
-  const def = VARIABLES.find((v) => v.key === chave);
-  return def ? [colunaDaVariavel(def.label, def)] : [];
-});
+// AS COLUNAS DO PERFIL SAÍRAM EM 8/12/2026 (docs/specs/2026-12-08-prospeccao-por-ramo.md,
+// a caixa "Botões"). Eram o "Nome completo" e o "Username (@)", lidos de
+// `VARIABLES`; pela regra "Data:" da Meta, o que vem do Instagram sobre a pessoa
+// só serve às mensagens, e nenhuma planilha os leva mais.
 
 function colunaDaVariavel(cabecalho: string, def: VariableDef): ColunaDoCsv {
   return { cabecalho, valor: (ctx) => def.resolve(ctx) };
@@ -745,10 +781,11 @@ const COLUNA_DA_CATEGORIA: ColunaDoCsv = {
  *   2. Quem lê esta planilha está FORA do painel, e pode nem ser quem montou a
  *      automação. "Telefone / WhatsApp" diz para que aquele número serve; a
  *      barra é valor de brief, e "Telefone" a perde.
- *   3. A coluna do perfil ao lado se chama "Nome completo". Com `nomeCurto`, a
- *      coluna do campo coletado se chamaria só "Nome" — duas colunas quase
- *      homônimas, com origens diferentes (o que o Instagram diz e o que a pessoa
- *      respondeu). "Nome informado" é o que conta essa diferença.
+ *   3. "Nome informado" conta de onde o nome veio: do que a pessoa respondeu, e
+ *      não do perfil do Instagram. Com `nomeCurto`, a coluna se chamaria só
+ *      "Nome", e até 8/12/2026 ela ficava ao lado da coluna do perfil, "Nome
+ *      completo" — duas quase homônimas, com origens diferentes. O perfil saiu
+ *      das planilhas, e o rótulo continua contando a origem.
  *
  * É A MESMA ESCOLHA QUE `lib/variables.ts` JÁ FEZ para o seletor de variáveis, e
  * pelo mesmo argumento — o que não é tela apertada lê o rótulo cheio.
@@ -842,7 +879,8 @@ export function chavesLivres(
  * cabeçalho É a chave gravada, e a coluna promete exatamente "o que está
  * guardado sob este nome". Um registro antigo com a chave `full_name` (gravado
  * antes de `normalizarChaveLivre` passar a recusá-la) tem de mostrar a resposta
- * que a pessoa deu, e não o nome do perfil, que já tem coluna própria.
+ * que a pessoa deu, e não o nome do perfil, que desde 8/12/2026 não vai a
+ * planilha nenhuma.
  *
  * O `trim` é o mesmo de `valorColetado` (lib/variables.ts) pela mesma razão:
  * valor só de espaço, gravado por fora, é ausência — numa planilha ele seria
@@ -858,10 +896,10 @@ function colunaDeCampoLivre(chave: string): ColunaDoCsv {
 /**
  * As colunas do arquivo completo, na ordem em que aparecem.
  *
- * QUEM É A PESSOA vem primeiro (é por onde se procura alguém numa planilha), a
- * CATEGORIA depois (é o recorte que o dono já usa na tela), então o CATÁLOGO na
- * ordem em que ele está declarado, e por fim os CAMPOS LIVRES em ordem
- * alfabética.
+ * A CATEGORIA vem primeiro (é o recorte que o dono já usa na tela), então o
+ * CATÁLOGO na ordem em que ele está declarado, e por fim os CAMPOS LIVRES em
+ * ordem alfabética. As duas colunas do perfil, que vinham antes de todas, saíram
+ * em 8/12/2026 (a regra "Data:" da Meta).
  *
  * AS DUAS FAMÍLIAS DE CABEÇALHO NÃO PODEM COLIDIR POR CONSTRUÇÃO: chave livre é
  * `[a-z0-9_]` e todo cabeçalho fixo tem maiúscula (ou espaço). O caso "nenhum
@@ -872,7 +910,6 @@ export function colunasDoCsvCompleto(
   catalogo: Campo[] = CAMPOS
 ): ColunaDoCsv[] {
   return [
-    ...COLUNAS_DO_PERFIL,
     COLUNA_DA_CATEGORIA,
     ...colunasDoCatalogo(catalogo),
     ...chavesLivres(contatos, catalogo).map(colunaDeCampoLivre),
@@ -898,8 +935,75 @@ export function csvCompletoDeContatos(
   return montarCsv([
     colunas.map((c) => c.cabecalho),
     ...contatos.map((contato) => {
-      const ctx = contextoDoContato(contato);
+      // SÓ O REGISTRO NO CONTEXTO, como no botão da prospecção: nenhuma coluna
+      // consegue ler o @ nem o nome do perfil. Defesa a mais, sem teste próprio (o 604).
+      const ctx = contextoDoContato({ campos: contato.campos });
       return colunas.map((coluna) => coluna.valor(ctx, contato));
+    }),
+  ]);
+}
+
+// -----------------------------------------------------------------------------
+// O BOTÃO DA PROSPECÇÃO — só o que a pessoa escreveu
+// (docs/specs/2026-12-08-prospeccao-por-ramo.md, parte 2).
+
+/**
+ * As três chaves do catálogo que a planilha da prospecção leva, NESTA ORDEM: a
+ * caixa "Planilha" listou o nome informado, o e-mail e o telefone. O cabeçalho
+ * de cada uma é o `rotulo` dela, lido do catálogo por `colunasDoCatalogo`, como
+ * no arquivo completo.
+ */
+const CHAVES_DA_PROSPECCAO = ["nome_informado", "email", "telefone"];
+
+/**
+ * As quatro colunas da planilha da prospecção: as três do catálogo e o ramo.
+ *
+ * O RAMO TEM O CABEÇALHO ESCRITO À MÃO, como a "Categoria": no arquivo
+ * completo, a coluna de uma chave livre se chama pela chave (`ramo`), e aqui a
+ * caixa "Planilha" pediu o ramo como coluna de nome próprio. O VALOR é o de
+ * `colunaDeCampoLivre`, o mesmo do arquivo completo.
+ *
+ * NENHUMA COLUNA DO PERFIL, e é o ponto da planilha: pela regra "Data:" da Meta
+ * (Developer Policy, seção 5), o que vem do Instagram sobre a pessoa — o @, o
+ * nome e a foto do perfil — só serve às mensagens; o que ela escreveu na
+ * conversa fica fora da regra.
+ */
+function colunasDaProspeccao(catalogo: Campo[]): ColunaDoCsv[] {
+  const doCatalogo = CHAVES_DA_PROSPECCAO.flatMap((chave) => {
+    const achado = catalogo.find((c) => c.chave === chave);
+    return achado ? [achado] : [];
+  });
+  return [
+    ...colunasDoCatalogo(doCatalogo),
+    { ...colunaDeCampoLivre(CHAVE_DO_RAMO), cabecalho: "Ramo" },
+  ];
+}
+
+/**
+ * O ARQUIVO DO BOTÃO "Exportar para prospecção".
+ *
+ * TODO CONTATO DO RECORTE ENTRA, como no arquivo completo: a frase da faixa
+ * conta o recorte inteiro, e os botões ao lado dela têm de baixar o mesmo
+ * número de pessoas (a regra de 11/09/2026). Quem não respondeu sai com as
+ * células vazias, que numa planilha é o que se filtra.
+ *
+ * CADA LINHA É MONTADA SÓ COM O REGISTRO: o contexto e o contato que as colunas
+ * recebem não têm o @, o nome do perfil nem a categoria, mesmo que o contato
+ * chegue com eles. É defesa a mais, e não tem teste que a acuse sozinha (o
+ * 604): sem uma coluna do perfil, nenhuma coluna lê o @. Quem prova que o
+ * arquivo sai sem o @ é o caso das colunas, em tests/exportacao-de-contatos.test.ts.
+ */
+export function csvDaProspeccao(
+  contatos: { campos: unknown }[],
+  catalogo: Campo[] = CAMPOS
+): string {
+  const colunas = colunasDaProspeccao(catalogo);
+  return montarCsv([
+    colunas.map((c) => c.cabecalho),
+    ...contatos.map(({ campos }) => {
+      const soORegistro: ContatoExportavel = { username: null, name: null, categoria: null, campos };
+      const ctx = contextoDoContato(soORegistro);
+      return colunas.map((coluna) => coluna.valor(ctx, soORegistro));
     }),
   ]);
 }
@@ -915,8 +1019,9 @@ export function csvCompletoDeContatos(
 // base, e a primeira a poder divergir das outras duas em silêncio.
 //
 // AS DUAS DO PERFIL NÃO ENTRAM NA RESPOSTA DO E-MAIL: nenhuma `resolve` de campo
-// do catálogo as lê. Elas ficam aqui porque a PLANILHA precisa delas
-// (`COLUNAS_DO_PERFIL`), e é o mesmo contexto que serve os dois usos.
+// do catálogo as lê. Elas ficavam aqui porque a planilha completa as levava;
+// desde 8/12/2026 nenhuma planilha as leva, e as duas que montam linha
+// (`csvCompletoDeContatos` e `csvDaProspeccao`) passam só o registro.
 function contextoDoContato(
   contato: ContatoComEmail & { username?: string | null; name?: string | null }
 ): VariableContext {

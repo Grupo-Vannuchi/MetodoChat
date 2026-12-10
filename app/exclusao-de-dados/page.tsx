@@ -10,9 +10,15 @@ export default async function ExclusaoDeDadosPage() {
   return (
     <article className="mx-auto max-w-2xl space-y-4 text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
       <h1 className="titulo text-2xl font-bold text-zinc-900 dark:text-zinc-100">Exclusão de Dados</h1>
+      {/* A PROSPECÇÃO POR RAMO (docs/specs/2026-12-08-prospeccao-por-ramo.md, parte 4; o 624): a lista do que o
+          aplicativo guarda mora só na Política de Privacidade, e esta página manda para lá. */}
       <p>
-        Este aplicativo armazena apenas o identificador público do Instagram, o nome de usuário e o
-        texto de comentários/mensagens de quem interage com a conta conectada.
+        O que este aplicativo guarda de quem interage com a conta conectada, e para que serve, está na Política de
+        Privacidade, em{" "}
+        <a href="/privacidade" className="text-tinta underline dark:text-tinta-escuro">
+          /privacidade
+        </a>
+        .
       </p>
       <p>
         Para solicitar a exclusão de todos os seus dados, envie uma mensagem direta no Instagram

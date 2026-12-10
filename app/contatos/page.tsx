@@ -604,7 +604,7 @@ export default async function ContatosPage({
               name="q"
               defaultValue={busca ?? ""}
               maxLength={BUSCA_MAX}
-              placeholder="Buscar por @, nome ou e-mail…"
+              placeholder="Buscar por @, nome, e-mail ou ramo…"
               className={`${input} max-w-xs flex-1`}
             />
             <button type="submit" className={btnGhost}>
@@ -629,7 +629,7 @@ export default async function ContatosPage({
                 Ninguém encontrado para “{busca}”
               </p>
               <p className={`max-w-sm text-xs ${muted}`}>
-                A busca procura no @, no nome e no e-mail.{" "}
+                A busca procura no @, no nome, no e-mail e no ramo.{" "}
                 <Link href={urlComFiltro("/contatos", filtro)} className={link}>
                   Limpar a busca
                 </Link>{" "}
@@ -815,8 +815,8 @@ export default async function ContatosPage({
                   {tela.comEmail.length > 0 && (
                     // O ENDEREÇO CARREGA O FILTRO **E A BUSCA**, e quem o monta
                     // é `urlDaExportacao` (lib/exportacao-de-contatos.ts) — a
-                    // mesma função do botão novo, e a outra ponta do
-                    // `recorteDaUrl` que as duas rotas leem.
+                    // mesma função dos outros dois botões, e a outra ponta do
+                    // `recorteDaUrl` que as três rotas leem.
                     //
                     // ELE ERA MONTADO AQUI À MÃO, com `urlComFiltro` mais uma
                     // concatenação de `q` — e era essa concatenação que faltava

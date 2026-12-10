@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { CAMPOS, type Campo } from "@/lib/campos";
+import { CAMPOS, formaDaChave, normalizarChaveLivre, type Campo } from "@/lib/campos";
 import { type FiltroDeCategoria } from "@/lib/categorias";
 import {
   cell,
@@ -20,6 +20,9 @@ import {
   contatoExportavelDaLinha,
   colunasDoCsvCompleto,
   csvCompletoDeContatos,
+  CHAVE_DO_RAMO,
+  ramoDoContato,
+  csvDaProspeccao,
   type ContatoExportavel,
   type Recorte,
 } from "@/lib/exportacao-de-contatos";
@@ -27,15 +30,17 @@ import {
 // ============================================================
 // A EXPORTAÇÃO EM CSV, PRESA FORA DA ROTA.
 //
-// As duas rotas de exportação (`app/api/contatos/csv/route.ts` e
-// `app/api/contatos/csv-completo/route.ts`) começam em `sessaoDoCookie`, e
+// As três rotas de exportação (`app/api/contatos/csv/route.ts`,
+// `app/api/contatos/csv-completo/route.ts` e, desde 8/12/2026,
+// `app/api/contatos/csv-prospeccao/route.ts`) começam em `sessaoDoCookie`, e
 // sessão não se forja: teste de integração nenhum alcança o que elas fazem
 // depois disso. Por isso TUDO o que decide o arquivo mora em
 // `lib/exportacao-de-contatos.ts`, e é aqui que ele tem rede.
 //
-// O ARQUIVO DO BOTÃO ANTIGO É PRESO BYTE A BYTE (o primeiro bloco abaixo): o
-// dono decidiu que ele não muda, e "não muda" só é verificável se alguém
-// estiver conferindo os bytes.
+// A MONTAGEM DO ARQUIVO DO BOTÃO ANTIGO É PRESA BYTE A BYTE (o bloco de
+// `csvDaListaDeEmail`, abaixo): o dono decidiu que ela não muda, e "não muda"
+// só é verificável se alguém estiver conferindo os bytes. O CONTEÚDO dele
+// cedeu duas vezes, e as duas estão contadas no cabeçalho daquele bloco.
 // ============================================================
 
 const EM = "2026-09-01T12:00:00.000Z";
@@ -84,11 +89,12 @@ describe("cell — o escape que o ponto e vírgula obriga", () => {
 // ------------------------------------------------------------
 // A INJEÇÃO DE FÓRMULA — o dado desta planilha vem de DM do Instagram.
 //
-// O nome do perfil, o @ e a resposta do campo livre são digitados por quem
-// mandou a mensagem, e o arquivo é aberto com dois cliques na máquina do
-// marketing. Uma célula que COMEÇA com `=`, `+`, `-`, `@`, TAB ou CR é
-// executada pelo Excel e pelo Google Sheets ao ABRIR, sem ninguém clicar em
-// nada. Os DOIS botões neutralizam, pela MESMA função.
+// O nome informado e a resposta do campo livre são digitados por quem mandou a
+// mensagem (até 8/12/2026, as planilhas levavam também o nome do perfil e o
+// @), e o arquivo é aberto com dois cliques na máquina do marketing. Uma célula
+// que COMEÇA com `=`, `+`, `-`, `@`, TAB ou CR é executada pelo Excel e pelo
+// Google Sheets ao ABRIR, sem ninguém clicar em nada. Os TRÊS botões
+// neutralizam, pela MESMA função.
 // ------------------------------------------------------------
 describe("neutralizarFormula — o primeiro caractere que a planilha executa", () => {
   it("os seis começos perigosos ganham a apóstrofe", () => {
@@ -119,7 +125,7 @@ describe("neutralizarFormula — o primeiro caractere que a planilha executa", (
     expect(cell("\rz")).toBe("\"'\rz\"");
   });
 
-  it("a célula crua também é neutralizada — é a MESMA `cell` dos dois arquivos", () => {
+  it("a célula crua também é neutralizada — é a MESMA `cell` dos três arquivos", () => {
     expect(cell("=1+1")).toBe("'=1+1");
     expect(cell("@sum")).toBe("'@sum");
   });
@@ -132,15 +138,20 @@ describe("montarCsv — BOM, separador e fim de linha", () => {
 });
 
 // ------------------------------------------------------------
-// O BOTÃO ANTIGO — O ARQUIVO DELE NÃO MUDA, COM UMA EXCEÇÃO NOMEADA.
+// O BOTÃO ANTIGO — O ARQUIVO DELE, COM AS DUAS EXCEÇÕES NOMEADAS.
 //
-// Decisão do dono: "Exportar CSV" é a lista de e-mail, e o CONTEÚDO dele —
-// quais contatos, quais colunas — não muda nem um byte. A exceção, decidida
-// pelo dono depois: a neutralização de fórmula (`neutralizarFormula`), que vale
-// para os DOIS arquivos pela mesma função, porque tratar o mesmo dado de dois
-// jeitos seria pior do que mudar estes bytes. Ela só toca a linha cujo nome
-// COMEÇA com `=`, `+`, `-`, `@`, TAB ou CR; todo o resto continua idêntico, e
-// as cinco primeiras linhas do caso abaixo são a prova disso.
+// Decisão do dono, em setembro: "Exportar CSV" é a lista de e-mail, e o
+// CONTEÚDO dele — quais contatos, quais colunas — não muda nem um byte. A
+// promessa cedeu duas vezes, as duas por decisão do dono. A primeira é a
+// neutralização de fórmula (`neutralizarFormula`), que vale para os TRÊS
+// arquivos pela mesma função, porque tratar o mesmo dado de dois jeitos seria
+// pior do que mudar estes bytes; ela só toca a linha cujo nome COMEÇA com `=`,
+// `+`, `-`, `@`, TAB ou CR. A segunda, desde 8/12/2026, é o Nome: era o do
+// perfil do Instagram (ou o @) e passou a ser o que a pessoa informou na DM
+// (`listaDeEmailDaTela`), então os bytes do Nome mudam em toda linha. A
+// MONTAGEM — as duas colunas, os cabeçalhos, o escape, o separador e o BOM —
+// continua idêntica, e as cinco primeiras linhas do caso abaixo são a prova
+// disso.
 //
 // Este bloco é a única coisa nesta base capaz de acusar uma mudança ali — a
 // rota não tem, e não pode ter, teste de integração.
@@ -617,11 +628,12 @@ describe("colunasDoCsvCompleto — de onde vem cada cabeçalho", () => {
   const cabecalhos = (...args: Parameters<typeof colunasDoCsvCompleto>) =>
     colunasDoCsvCompleto(...args).map((c) => c.cabecalho);
 
-  it("a ordem é: quem é a pessoa, a categoria, o catálogo, e então os campos livres", () => {
+  // AS DUAS COLUNAS DO PERFIL SAÍRAM EM 8/12/2026, por decisão do Victor (a caixa "Botões" da
+  // docs/specs/2026-12-08-prospeccao-por-ramo.md): pela regra "Data:" da Meta, o @ e o nome do perfil só servem às
+  // mensagens. O arquivo começa na categoria.
+  it("a ordem é: a categoria, o catálogo, e então os campos livres", () => {
     const c = contato({ campos: { cidade: coletado("Santos") } });
     expect(cabecalhos([c])).toEqual([
-      "Nome completo",
-      "Username (@)",
       "Categoria",
       ...CAMPOS.map((campo) => campo.rotulo),
       "cidade",
@@ -642,8 +654,6 @@ describe("colunasDoCsvCompleto — de onde vem cada cabeçalho", () => {
   // `CAMPOS` — e não os dois que ela pediu, nesta ordem.
   it("as colunas do catálogo são LIDAS do catálogo que chegou, na ordem dele", () => {
     expect(cabecalhos([], [campo("nascimento"), campo("telefone")])).toEqual([
-      "Nome completo",
-      "Username (@)",
       "Categoria",
       campo("nascimento").rotulo,
       campo("telefone").rotulo,
@@ -662,8 +672,6 @@ describe("colunasDoCsvCompleto — de onde vem cada cabeçalho", () => {
   it("o cabeçalho é o `rotulo` DO CAMPO que chegou, e não um texto digitado aqui", () => {
     const renomeado: Campo = { ...campo("telefone"), rotulo: "Zapzap do lead" };
     expect(cabecalhos([], [renomeado])).toEqual([
-      "Nome completo",
-      "Username (@)",
       "Categoria",
       "Zapzap do lead",
     ]);
@@ -694,9 +702,9 @@ describe("csvCompletoDeContatos — o que cai em cada célula", () => {
   // de ele existir. O botão antigo filtra `email is not null`; este não.
   it("contato sem e-mail entra no arquivo", () => {
     const csv = csvCompletoDeContatos([
-      contato({ username: "sem.email", name: "Zé" }),
+      contato({ username: "sem.email", name: "Zé", categoria: "aluno" }),
     ]);
-    expect(colunaDe(csv, "Username (@)")).toEqual(["sem.email"]);
+    expect(colunaDe(csv, "Categoria")).toEqual(["aluno"]);
   });
 
   // A REGRA DA CÉLULA DO E-MAIL É DE `lib/variables.ts`, e não desta camada: vale
@@ -738,9 +746,14 @@ describe("csvCompletoDeContatos — o que cai em cada célula", () => {
     expect(colunaDe(csv, "qual_sua_cidade")).toEqual(["", "Santos"]);
   });
 
-  it("quem não tem nome público cai no @, como na tela", () => {
-    const csv = csvCompletoDeContatos([contato({ username: "ana", name: null })]);
-    expect(colunaDe(csv, "Nome completo")).toEqual(["ana"]);
+  // O CASO QUE PRENDE A DECISÃO DE 8/12/2026: o contato chega COM o @ e o nome do perfil, e nenhum dos dois cai em
+  // célula nenhuma.
+  it("o @ e o nome do perfil não entram no arquivo, em célula nenhuma", () => {
+    const csv = csvCompletoDeContatos([
+      contato({ username: "perfil.de.instagram", name: "Nome Do Perfil", categoria: "aluno" }),
+    ]);
+    expect(csv).not.toContain("perfil.de.instagram");
+    expect(csv).not.toContain("Nome Do Perfil");
   });
 
   it("a categoria vai junto, e a ficha do nulo sai vazia", () => {
@@ -765,26 +778,27 @@ describe("csvCompletoDeContatos — o que cai em cada célula", () => {
       }),
     ]);
     expect(csv).toBe(
-      "﻿Nome completo;Username (@);Categoria;E-mail;Telefone / WhatsApp;" +
+      "\uFEFFCategoria;E-mail;Telefone / WhatsApp;" +
         "Nome informado;Data de nascimento;qual_sua_cidade\r\n" +
-        "Ana Souza;ana;aluno;ana@email.com;11999998888;;;Osasco"
+        "aluno;ana@email.com;11999998888;;;Osasco"
     );
   });
 
-  // A INJEÇÃO PELO BOTÃO NOVO, NAS QUATRO COLUNAS QUE O LEAD ESCREVE. As duas
-  // de perfil vêm do Instagram, a categoria o dono digita, e o campo livre é a
-  // resposta que o próprio lead mandou por DM — que é a coluna que esta tarefa
-  // acabou de criar, e a mais fácil de plantar de fora.
-  it("nome, @, categoria e campo livre não viram fórmula na planilha", () => {
+  // A INJEÇÃO PELO BOTÃO NOVO, NAS COLUNAS QUE O LEAD ESCREVE. A categoria o dono
+  // digita, e o nome informado e o campo livre são respostas que o próprio lead
+  // mandou por DM — as mais fáceis de plantar de fora. As duas de perfil saíram em
+  // 8/12/2026, e o nome com fórmula agora chega pela resposta à pergunta do nome.
+  it("nome informado, categoria e campo livre não viram fórmula na planilha", () => {
     const csv = csvCompletoDeContatos([
       contato({
-        username: "=cmd|' /C calc'!A0",
-        name: '=HYPERLINK("http://mau","clique")',
         categoria: "+aluno",
-        campos: { qual_sua_cidade: coletado("@SUM(1:1)"), obs: coletado("-2+3") },
+        campos: {
+          nome_informado: coletado('=HYPERLINK("http://mau","clique")'),
+          qual_sua_cidade: coletado("@SUM(1:1)"),
+          obs: coletado("-2+3"),
+        },
       }),
     ]);
-    expect(colunaDe(csv, "Username (@)")).toEqual(["'=cmd|' /C calc'!A0"]);
     expect(colunaDe(csv, "Categoria")).toEqual(["'+aluno"]);
     expect(colunaDe(csv, "qual_sua_cidade")).toEqual(["'@SUM(1:1)"]);
     expect(colunaDe(csv, "obs")).toEqual(["'-2+3"]);
@@ -796,8 +810,7 @@ describe("csvCompletoDeContatos — o que cai em cada célula", () => {
 
   it("sem ninguém, sobra o cabeçalho — sem coluna livre nenhuma para descobrir", () => {
     expect(csvCompletoDeContatos([])).toBe(
-      "﻿Nome completo;Username (@);Categoria;E-mail;Telefone / WhatsApp;" +
-        "Nome informado;Data de nascimento"
+      "\uFEFFCategoria;E-mail;Telefone / WhatsApp;Nome informado;Data de nascimento"
     );
   });
 });
@@ -968,10 +981,19 @@ describe("emailDoContato — o registro, e nada além dele", () => {
 // ------------------------------------------------------------
 describe("listaDeEmailDaTela — quem entra no arquivo, e com que e-mail", () => {
   const TUDO: FiltroDeCategoria = { tipo: "tudo" };
-  const linha = (p: Partial<ContatoExportavel> & { nome: string | null }) => ({
-    ...contato(p),
-    nome: p.nome,
-  });
+  // O NOME DA LISTA É O QUE A PESSOA INFORMOU, desde 8/12/2026 (a caixa "Botões" da
+  // docs/specs/2026-12-08-prospeccao-por-ramo.md): o `nome` de cada linha abaixo é semeado no registro, sob
+  // `nome_informado`, e o nome do perfil (`name`) fica diferente de propósito, para os casos provarem qual dos dois
+  // saiu.
+  const linha = (p: Partial<ContatoExportavel> & { nome: string | null }) => {
+    const { nome, ...resto } = p;
+    const campos = (resto.campos ?? {}) as Record<string, unknown>;
+    return contato({
+      ...resto,
+      name: "Nome do perfil",
+      campos: nome === null ? campos : { ...campos, nome_informado: coletado(nome) },
+    });
+  };
 
   // AS TRÊS FORMAS QUE O REGISTRO TEM HOJE, depois do Passo 2a: o que a `012`
   // migrou (sem a chave `automacao`), o que o motor coletou, e quem não tem
@@ -1044,6 +1066,35 @@ describe("listaDeEmailDaTela — quem entra no arquivo, e com que e-mail", () =>
 });
 
 // ------------------------------------------------------------
+// O NOME DO ARQUIVO CONGELADO, DESDE 8/12/2026 — o que a pessoa informou, e não o do perfil
+// (docs/specs/2026-12-08-prospeccao-por-ramo.md, a caixa "Botões").
+// ------------------------------------------------------------
+describe("listaDeEmailDaTela — o nome é o que a pessoa informou", () => {
+  const TUDO: FiltroDeCategoria = { tipo: "tudo" };
+
+  it("quem não informou o nome sai com a célula Nome vazia, mesmo com nome no perfil", () => {
+    const lista = [
+      contato({ username: "perfil.um", name: "Nome Do Perfil", campos: { email: coletado("um@email.com") } }),
+    ];
+    expect(listaDeEmailDaTela(recortarTela(lista, TUDO, null))).toEqual([{ nome: "", email: "um@email.com" }]);
+  });
+
+  it("o nome que sai é o informado, e não o do perfil nem o @", () => {
+    const lista = [
+      contato({
+        username: "perfil.dois",
+        name: "Nome Do Perfil",
+        campos: { email: coletado("dois@email.com"), nome_informado: coletado("Dora") },
+      }),
+    ];
+    const csv = csvDaListaDeEmail(listaDeEmailDaTela(recortarTela(lista, TUDO, null)));
+    expect(csv.split("\r\n")[1]).toBe("Dora;dois@email.com");
+    expect(csv).not.toContain("Nome Do Perfil");
+    expect(csv).not.toContain("perfil.dois");
+  });
+});
+
+// ------------------------------------------------------------
 // `linhaDaListaDeEmail` — A COLUNA QUE SOME DO `select` DA ROTA CONGELADA.
 //
 // O BURACO FOI MEDIDO NESTA TAREFA, em 25/09/2026, e é o mesmo de
@@ -1070,7 +1121,6 @@ describe("linhaDaListaDeEmail — a coluna que falta não sai calada", () => {
 
   it("a linha completa vira linha da lista, com o `jsonb` cru", () => {
     expect(linhaDaListaDeEmail(linhaDoBanco())).toEqual({
-      nome: "Ana Souza",
       username: "ana",
       name: "Ana Souza",
       campos: { email: coletado("coletado@email.com") },
@@ -1086,14 +1136,14 @@ describe("linhaDaListaDeEmail — a coluna que falta não sai calada", () => {
     expect(emailDoContato(linhaDaListaDeEmail(linhaDoBanco()))).toBe("coletado@email.com");
   });
 
-  it("CADA uma das cinco colunas, faltando, estoura dizendo o nome dela", () => {
-    // UMA POR UMA, e não só `campos`: as cinco são usadas (o nome é a primeira
-    // coluna do arquivo, `username`/`name` e o e-mail resolvido são os campos da
-    // busca, `campos` é de onde o e-mail sai e `categoria` é a peneira do
-    // recorte), então cada uma que sumir estraga o arquivo de um jeito diferente
-    // e calado. Eram SEIS até o Passo 2a: a sexta era a coluna `email`, e ela
-    // saiu do `select` da rota junto com a queda que a lia.
-    for (const coluna of ["nome", "username", "name", "campos", "categoria"]) {
+  it("CADA uma das quatro colunas, faltando, estoura dizendo o nome dela", () => {
+    // UMA POR UMA, e não só `campos`: as quatro são usadas (`username` e `name`
+    // são campos da busca, `campos` é de onde saem o e-mail, o ramo e o nome
+    // informado, e `categoria` é a peneira do recorte), então cada uma que
+    // sumir estraga o arquivo de um jeito diferente e calado. Eram SEIS até o
+    // Passo 2a (a sexta era a coluna `email`) e CINCO até 8/12/2026 (a quinta era
+    // o `nome`, o nome do perfil que a consulta montava).
+    for (const coluna of ["username", "name", "campos", "categoria"]) {
       const linha: Record<string, unknown> = linhaDoBanco();
       delete linha[coluna];
       expect(
@@ -1117,5 +1167,148 @@ describe("linhaDaListaDeEmail — a coluna que falta não sai calada", () => {
     delete linha.campos;
     delete linha.categoria;
     expect(() => linhaDaListaDeEmail(linha)).toThrow(/campos, categoria/);
+  });
+
+  // O `nome` SAIU DA CONSULTA EM 8/12/2026 (o `coalesce` do nome do perfil): a linha sem ele atravessa.
+  it("a linha SEM o `nome` atravessa: a consulta não o traz mais", () => {
+    const linha: Record<string, unknown> = linhaDoBanco();
+    delete linha.nome;
+    expect(() => linhaDaListaDeEmail(linha)).not.toThrow();
+  });
+});
+
+// ------------------------------------------------------------
+// O RAMO — a busca acha quem escreveu o ramo na DM (docs/specs/2026-12-08-prospeccao-por-ramo.md, parte 1).
+//
+// O RAMO VEM DO BLOCO "Pedir outro dado", com o nome do campo "Ramo": a resposta fica no registro, sob a chave
+// `ramo`. Com outro nome, a busca não acha — é o que a caixa do desenho disse ao Victor, e o primeiro caso abaixo
+// prende a ligação entre o nome e a chave.
+// ------------------------------------------------------------
+describe("o ramo — a chave, a leitura e a busca", () => {
+  const TUDO: FiltroDeCategoria = { tipo: "tudo" };
+  const usuarios = (l: ContatoExportavel[]) => l.map((c) => c.username);
+
+  it("a chave do ramo é a forma de “Ramo”, e o nome não colide com o sistema", () => {
+    expect(CHAVE_DO_RAMO).toBe("ramo");
+    expect(formaDaChave("Ramo")).toBe(CHAVE_DO_RAMO);
+    expect(normalizarChaveLivre("Ramo")).toBe(CHAVE_DO_RAMO);
+    // O PREÇO DA CONVENÇÃO, escrito: outro nome dá outra chave, e a busca não a lê.
+    expect(formaDaChave("Ramo de atuação")).not.toBe(CHAVE_DO_RAMO);
+  });
+
+  it("`ramoDoContato` lê só a chave `ramo`, aparada, e devolve vazio sem ela", () => {
+    expect(ramoDoContato({ campos: { ramo: coletado("  Advocacia  ") } })).toBe("Advocacia");
+    expect(ramoDoContato({ campos: { cidade: coletado("Santos") } })).toBe("");
+    expect(ramoDoContato({ campos: {} })).toBe("");
+    expect(ramoDoContato({ campos: null })).toBe("");
+    expect(ramoDoContato({ campos: { ramo: coletado("   ") } })).toBe("");
+  });
+
+  const lista = [
+    contato({ username: "um", name: "Um", campos: { ramo: coletado("Advocacia") } }),
+    contato({ username: "dois", name: "Dois", campos: { ramo: coletado("advogado") } }),
+    contato({ username: "tres", name: "Três", campos: { ramo: coletado("Saúde") } }),
+    contato({ username: "quatro", name: "Quatro", campos: { cidade: coletado("Advocacia") } }),
+  ];
+
+  it("a busca acha pelo ramo do registro", () => {
+    expect(usuarios(peneirar(lista, { filtro: TUDO, busca: "advo" }))).toEqual(["um", "dois"]);
+    expect(usuarios(peneirar(lista, { filtro: TUDO, busca: "saude" }))).toEqual(["tres"]);
+  });
+
+  it("uma resposta em OUTRA chave livre não entra na busca", () => {
+    // "quatro" tem "Advocacia" sob a chave `cidade`: a busca olha só o ramo, como a caixa "Ramo" prometeu.
+    expect(usuarios(peneirar(lista, { filtro: TUDO, busca: "advocacia" }))).toEqual(["um"]);
+  });
+
+  it("a categoria e o ramo valem juntos", () => {
+    const comCategoria = [
+      contato({ username: "a", categoria: "clientes", campos: { ramo: coletado("Advocacia") } }),
+      contato({ username: "b", categoria: null, campos: { ramo: coletado("Advocacia") } }),
+    ];
+    expect(
+      usuarios(peneirar(comCategoria, { filtro: { tipo: "uma", nome: "clientes" }, busca: "advo" }))
+    ).toEqual(["a"]);
+  });
+});
+
+// ------------------------------------------------------------
+// A PLANILHA DA PROSPECÇÃO — só o que a pessoa escreveu (docs/specs/2026-12-08-prospeccao-por-ramo.md, parte 2).
+//
+// O PONTO DA PLANILHA É O QUE ELA NÃO LEVA: pela regra "Data:" da Meta (Developer Policy, seção 5), o @ e o nome do
+// perfil só servem às mensagens. O terceiro caso abaixo é o que prende isso.
+// ------------------------------------------------------------
+describe("csvDaProspeccao — só o que a pessoa escreveu", () => {
+  const linhas = (csv: string) => csv.split("\r\n");
+  const cabecalho = (csv: string) => linhas(csv)[0].replace(/^\uFEFF/, "").split(";");
+
+  it("as quatro colunas, nesta ordem, com estes cabeçalhos", () => {
+    expect(cabecalho(csvDaProspeccao([]))).toEqual([
+      "Nome informado",
+      "E-mail",
+      "Telefone / WhatsApp",
+      "Ramo",
+    ]);
+  });
+
+  it("cada célula sai do registro", () => {
+    const csv = csvDaProspeccao([
+      contato({
+        campos: {
+          nome_informado: coletado("Ana"),
+          email: coletado("ana@email.com"),
+          telefone: coletado("11999990000"),
+          ramo: coletado("Advocacia"),
+        },
+      }),
+    ]);
+    expect(linhas(csv)[1]).toBe("Ana;ana@email.com;11999990000;Advocacia");
+  });
+
+  it("o @ e o nome do perfil não ficam no arquivo, mesmo que o contato chegue com eles", () => {
+    const csv = csvDaProspeccao([
+      contato({ username: "perfil.de.instagram", name: "Nome Do Perfil", campos: { ramo: coletado("Saúde") } }),
+    ]);
+    expect(csv).not.toContain("perfil.de.instagram");
+    expect(csv).not.toContain("Nome Do Perfil");
+    expect(linhas(csv)[1]).toBe(";;;Saúde");
+  });
+
+  it("uma resposta em outra chave livre não vira coluna", () => {
+    const csv = csvDaProspeccao([contato({ campos: { cidade: coletado("Santos"), ramo: coletado("Beleza") } })]);
+    expect(csv).not.toContain("cidade");
+    expect(csv).not.toContain("Santos");
+  });
+
+  // A MESMA REGRA DA FRASE E DO BOTÃO (11/09/2026): a frase da faixa conta o recorte inteiro, e este arquivo também.
+  it("uma linha por contato, mesmo sem nada respondido", () => {
+    expect(linhas(csvDaProspeccao([contato(), contato(), contato()]))).toHaveLength(4);
+  });
+
+  it("a fórmula é neutralizada também aqui", () => {
+    const csv = csvDaProspeccao([contato({ campos: { ramo: coletado("=1+1") } })]);
+    expect(linhas(csv)[1]).toBe(";;;'=1+1");
+  });
+
+  it("sem ninguém, sobra só o cabeçalho", () => {
+    expect(csvDaProspeccao([])).toBe("\uFEFFNome informado;E-mail;Telefone / WhatsApp;Ramo");
+  });
+
+  // O CASO QUE ACUSA RÓTULO DIGITADO NO CÓDIGO, como o do arquivo completo: um campo com a mesma `chave` e outro
+  // `rotulo` separa "leu o catálogo" de "escreveu o de hoje".
+  it("o cabeçalho das três do catálogo é o `rotulo` do campo que chegou", () => {
+    const renomeado: Campo = { ...campo("telefone"), rotulo: "Zapzap do lead" };
+    expect(cabecalho(csvDaProspeccao([], [campo("nome_informado"), campo("email"), renomeado]))).toEqual([
+      "Nome informado",
+      "E-mail",
+      "Zapzap do lead",
+      "Ramo",
+    ]);
+  });
+
+  it("o nome do arquivo começa com `prospeccao-`", () => {
+    expect(nomeDoArquivo("prospeccao", "conta", { tipo: "tudo" }, "2026-12-08")).toBe(
+      "prospeccao-conta-2026-12-08.csv"
+    );
   });
 });
