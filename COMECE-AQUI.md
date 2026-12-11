@@ -129,7 +129,7 @@ As specs e os planos contam o porquê de quase tudo. Antes de mexer numa área, 
 
 - **O DEV** desenha com o Victor, escreve o plano, ensaia, escreve o código, roda os testes, faz os commits e prepara os PRs.
 - **O AUDITOR** não escreve código. Ele lê, mede e reporta: confere cada fase do DEV, lê a produção só para leitura (antes e depois de cada passo que grava), confere os textos de PR e escreve o relatório do dia ao Victor. Nenhum comando que grave roda sem o "pode" dele.
-  - **Como o auditor lê a produção, hoje:** pela Vercel, pelo conector, só com as ferramentas de leitura (os deploys, os registros de build e de execução, e os erros), e nunca promovendo, voltando ou mexendo em variável. O banco de produção, ele lê pelo papel `auditoria_leitura` (a migração 026), que só enxerga três views da fila e dos eventos, com o roteiro `scripts/auditoria-ler.mjs` e a URL guardada fora do repositório (docs/specs/2026-12-03-acesso-de-leitura.md). O papel só entra depois do passo do Victor no painel do Supabase. Até lá, numa entrega que não muda o app, a leitura da Vercel substitui a da base: ela não vê a fila, mas uma entrega assim não mexe nela (decisão do Victor em 19/11/2026). O plano Hobby guarda os registros de execução por uma hora só.
+  - **Como o auditor lê a produção, hoje:** pela Vercel, pelo conector, só com as ferramentas de leitura (os deploys, os registros de build e de execução, e os erros), e nunca promovendo, voltando ou mexendo em variável. O banco de produção, ele lê pelo papel `auditoria_leitura` (a migração 026), que só enxerga três views da fila e dos eventos, com o roteiro `scripts/auditoria-ler.mjs` e a URL guardada fora do repositório (docs/specs/2026-12-03-acesso-de-leitura.md). O papel está ligado desde 11/12/2026, depois do passo do Victor no painel do Supabase, e a prova de leitura passou nesse dia. Para desligar, o Victor roda `alter role auditoria_leitura nologin;` no SQL do painel (a mesma spec). O plano Hobby guarda os registros de execução por uma hora só.
 
 Os dois são parceiros, e não adversários. O objetivo é a entrega sair certa.
 
@@ -206,16 +206,15 @@ O Vinícius, autor da maior parte do código, deixou cinco pontos sobre o que fa
 | # | O ponto | Situação |
 |---|---|---|
 | 1 | O "limite de 5m" dos posts | **Resolvido.** O "5m" foi entendido como 5 MB. A medição na produção não achou falha de tamanho: os envios já vão direto ao bucket, sem passar pelo teto de 4,5 MB da Vercel. A investigação achou outra coisa: o QStash estava desligado, e os agendados só saíam com um webhook ou com o cron. Ele foi ligado, e os tiques foram conferidos. |
-| 2 | Postar em várias redes (LinkedIn, TikTok, YouTube, X) | **Em andamento.** O LinkedIn, no perfil pessoal, está em produção: a conexão, texto e imagem, as duas redes no mesmo post, o carrossel como PDF e o vídeo (PRs #31 a #38). Falta o detalhe abaixo. As outras redes vêm depois. |
+| 2 | Postar em várias redes (LinkedIn, TikTok, YouTube, X) | **Em andamento.** O LinkedIn, no perfil pessoal, está em produção: a conexão, texto e imagem, as duas redes no mesmo post, o carrossel como PDF e o vídeo (PRs #31 a #38). O vídeo passou no teste final na produção em 11/12: um vídeo de 30 s saiu nas duas redes pela fila, e o do LinkedIn subiu em 5 partes e saiu cerca de 3 minutos depois do clique. As outras redes vêm depois. |
 | 3 | A correção das imagens do carrossel | **Em produção** desde 29/10 (PR #21): o painel enquadra as fotos em 4:5, 1:1 ou 1,91:1 antes de publicar. |
 | 4 | Perfis de login | **Em produção:** os logins individuais (PR #29, 05/11) e as contas por login (PR #30, 06/11). |
 | 5 | Facilitar o cadastro de contas | **Em produção:** o link de convite, que o cliente abre para conectar a própria conta (PRs #27 e #28, 04/11). Falta uma prova de ponta a ponta com uma conta real de fora. |
 
 ### O que vem a seguir, nesta ordem
 
-1. **O teste final do vídeo no LinkedIn, na produção.** O vídeo foi para a produção em 17/11 (PR #38), e a primeira hora passou limpa. Falta publicar um vídeo de 30 s nas duas redes pela produção, que deve sair sozinho pelos tiques, em 5 partes. É o único caminho que o preview não alcança. O Victor clica, e o auditor acompanha a fila pelo acesso de leitura da produção (docs/specs/2026-12-03-acesso-de-leitura.md), depois do passo do Victor no painel do Supabase.
-2. **O LinkedIn no carrossel do gerador:** hoje o carrossel do gerador sai só no Instagram.
-3. **As outras redes.** Uma pesquisa de 06/11, ainda a conferir, aponta que o TikTok veta ferramenta de agência, que o X cobra por post e que o YouTube só aceita vídeo. Cada rede começa por um desenho com o Victor.
+1. **O LinkedIn no carrossel do gerador:** hoje o carrossel do gerador sai só no Instagram.
+2. **As outras redes.** Uma pesquisa de 06/11, ainda a conferir, aponta que o TikTok veta ferramenta de agência, que o X cobra por post e que o YouTube só aceita vídeo. Cada rede começa por um desenho com o Victor.
 
 ### O que está anotado e ainda aberto
 
