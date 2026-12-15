@@ -20,6 +20,7 @@ import { TEXTO_CARROSSEL_SEM_TEXTO } from "@/lib/bonus/carrossel-textos";
 import { imagensNasUltimas24h, ultimasDoCarrossel } from "@/lib/bonus/imagem-repositorio";
 import { estadoDaImagem } from "@/lib/bonus/imagem-regras";
 import { publicacaoLivre } from "@/lib/bonus/publicar-estado";
+import { linkedinDoCarrossel } from "@/lib/bonus/publicar-processo";
 import { capaDaArte, fotosDaArte, imagensDaArte, jeitoDoCaminho, versaoDoTextoDoSlide } from "@/lib/bonus/publicar-regras";
 import { estadoDoCarrossel } from "@/lib/bonus/publicar-repositorio";
 import {
@@ -51,6 +52,9 @@ import type { PublicacaoNaTela } from "./publicacao-na-tela";
  *
  * O CRIADOR DE IMAGEM (spec da Etapa 6) também: a conta do dia, a última descrição de cada slide e os
  * slides com uma geração em andamento, lidos de `imagens_geradas` pelo relógio do banco.
+ *
+ * O LINKEDIN (docs/specs/2026-12-14-linkedin-no-carrossel-do-gerador.md) também: a caixinha, a forma, a legenda e o
+ * estado do último post, pelo `linkedinDoCarrossel`, que lê a conexão só pelo resumo. Sem a conta gravada, nada.
  */
 export default async function Revisao({ carrossel }: { carrossel: LinhaDoCarrossel }) {
   const texto = textoDaLinhaDoCarrossel(carrossel);
@@ -71,7 +75,11 @@ export default async function Revisao({ carrossel }: { carrossel: LinhaDoCarross
   // O jeito de cada imagem é o prefixo do caminho (adendo da Etapa 5): as fotos são as de `bonus-foto`, e
   // a capa, a de `bonus-capa` (Etapa 11). `imagensDaArte` só lê caminho com jeito.
   const fotos = fotosDaArte(carrossel.arte, carrossel.total_slides);
-  const [{ agora, linhas: geradas }, hojeDeImagens] = await Promise.all([ultimasDoCarrossel(carrossel.id), imagensNasUltimas24h()]);
+  const [{ agora, linhas: geradas }, hojeDeImagens, linkedin] = await Promise.all([
+    ultimasDoCarrossel(carrossel.id),
+    imagensNasUltimas24h(),
+    linkedinDoCarrossel(carrossel),
+  ]);
   const publicacao: PublicacaoNaTela = {
     acaoDaAssinatura: assinarImagemDoCarrossel,
     acaoDaImagem: guardarImagemDoSlide,
@@ -98,6 +106,7 @@ export default async function Revisao({ carrossel }: { carrossel: LinhaDoCarross
         .filter((l) => estadoDaImagem(l, agora).tipo === "gerando")
         .map((l) => l.numero),
     },
+    linkedin,
   };
 
   return (

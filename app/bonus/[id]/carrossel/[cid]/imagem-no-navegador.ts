@@ -314,6 +314,10 @@ export async function prepararArtes(p: {
  * O CLIQUE NO "PUBLICAR": prepara as artes do Chat e manda o pedido, com a hora e o fuso do navegador
  * (o `datetime-local` não tem fuso; a action lê os dois com as funções do /publicar). Fora do
  * componente, para o relógio não ser lido durante o desenho da tela.
+ *
+ * O LINKEDIN (docs/specs/2026-12-14-linkedin-no-carrossel-do-gerador.md) vai no pedido só com a caixinha marcada, com o
+ * texto do campo como está: o servidor confere a caixinha de novo e decide entre ele e a legenda. Sem ele, o pedido é
+ * o de antes, sem o campo.
  */
 export async function publicarDaTela(p: {
   caminho: string;
@@ -324,6 +328,7 @@ export async function publicarDaTela(p: {
   dataHora: string;
   assinar: Assinar;
   publicar: (pedido: unknown) => Promise<AvisoDaPublicacao>;
+  linkedin?: { texto: string } | null;
 }): Promise<AvisoDaPublicacao> {
   const artes = await prepararArtes(p);
   if (!artes.ok) return { tom: "erro", texto: artes.texto, em: Date.now() };
@@ -333,5 +338,6 @@ export async function publicarDaTela(p: {
     dataHora: p.dataHora,
     fuso: String(new Date().getTimezoneOffset()),
     artes: artes.artes,
+    ...(p.linkedin ? { linkedin: { texto: p.linkedin.texto } } : {}),
   });
 }
