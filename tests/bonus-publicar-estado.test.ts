@@ -345,6 +345,13 @@ describe("as recusas da publicação têm frase, cada uma", () => {
     { motivo: "mudou" },
     { motivo: "fila" },
     { motivo: "armazenamento", texto: "Nao foi possivel assinar o upload no bucket: HTTP 500" },
+    // O LINKEDIN NO CARROSSEL DO GERADOR (docs/specs/2026-12-14-linkedin-no-carrossel-do-gerador.md).
+    { motivo: "linkedin_com_palavra" },
+    { motivo: "linkedin_travado" },
+    { motivo: "linkedin", texto: "Esta conta não tem LinkedIn conectado. Quem administra o painel manda o convite pela Configuração." },
+    { motivo: "linkedin_jpeg", numero: 3 },
+    { motivo: "linkedin_grande", numero: 4, bytes: 3_670_016 },
+    { motivo: "linkedin_seguiu" },
   ];
 
   it("toda recusa tem frase própria, terminada em ponto", () => {
