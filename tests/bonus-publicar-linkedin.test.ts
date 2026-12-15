@@ -291,9 +291,15 @@ describe("as recusas do LinkedIn no servidor", () => {
     );
   });
 
-  it("o teto diz os 15 MB, o maior slide e o tamanho dele, e o que fazer", () => {
+  it("o teto diz os 15 MB, o maior slide pronto e o tamanho dele, e o que fazer (achado 731)", () => {
     expect(textoDaRecusaDaPublicacaoDoCarrossel({ motivo: "linkedin_grande", numero: 4, bytes: 3.5 * 1024 * 1024 })).toBe(
-      "Nada foi publicado: as imagens dos slides passam de 15 MB juntas, o limite do LinkedIn neste painel. A maior é a do slide 4, com 3,5 MB: suba esse slide de novo menor, ou desmarque o LinkedIn para publicar só no Instagram."
+      "Nada foi publicado: as imagens dos slides passam de 15 MB juntas, o limite do LinkedIn neste painel. A maior imagem que você subiu é a do slide 4, com 3,5 MB: suba esse slide de novo menor, ou desmarque o LinkedIn para publicar só no Instagram."
+    );
+  });
+
+  it("sem slide pronto, o teto não pede para subir nada: a arte do Chat não se sobe de novo (achado 731)", () => {
+    expect(textoDaRecusaDaPublicacaoDoCarrossel({ motivo: "linkedin_grande", numero: null })).toBe(
+      "Nada foi publicado: as imagens dos slides passam de 15 MB juntas, o limite do LinkedIn neste painel. Desmarque o LinkedIn para publicar só no Instagram."
     );
   });
 

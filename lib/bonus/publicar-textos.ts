@@ -324,6 +324,8 @@ export type RecusaDaPublicacaoDoCarrossel =
   | { motivo: "linkedin"; texto: string }
   | { motivo: "linkedin_jpeg"; numero: number }
   | { motivo: "linkedin_grande"; numero: number; bytes: number }
+  // O teto sem slide pronto (achado 731): todos saem com a arte do Chat, e a frase não pede para subir nada.
+  | { motivo: "linkedin_grande"; numero: null }
   | { motivo: "linkedin_seguiu" };
 
 export function textoDaRecusaDaPublicacaoDoCarrossel(r: RecusaDaPublicacaoDoCarrossel): string {
@@ -388,7 +390,11 @@ export function textoDaRecusaDaPublicacaoDoCarrossel(r: RecusaDaPublicacaoDoCarr
     case "linkedin_jpeg":
       return `Nada foi publicado: a imagem do slide ${r.numero} é um JPEG que o PDF do LinkedIn não aceita. Suba esse slide de novo em PNG, ou desmarque o LinkedIn para publicar só no Instagram.`;
     case "linkedin_grande":
-      return `Nada foi publicado: as imagens dos slides passam de ${TETO_DO_LINKEDIN_EM_MB} MB juntas, o limite do LinkedIn neste painel. A maior é a do slide ${r.numero}, com ${emMb(r.bytes)} MB: suba esse slide de novo menor, ou desmarque o LinkedIn para publicar só no Instagram.`;
+      // O achado 731: a frase nomeia o maior slide PRONTO, a imagem que a pessoa subiu e pode subir de novo menor. Sem
+      // slide pronto, todos saem com a arte do Chat, e ela não pede para subir nada.
+      return r.numero === null
+        ? `Nada foi publicado: as imagens dos slides passam de ${TETO_DO_LINKEDIN_EM_MB} MB juntas, o limite do LinkedIn neste painel. Desmarque o LinkedIn para publicar só no Instagram.`
+        : `Nada foi publicado: as imagens dos slides passam de ${TETO_DO_LINKEDIN_EM_MB} MB juntas, o limite do LinkedIn neste painel. A maior imagem que você subiu é a do slide ${r.numero}, com ${emMb(r.bytes)} MB: suba esse slide de novo menor, ou desmarque o LinkedIn para publicar só no Instagram.`;
     case "linkedin_seguiu":
       return "O post do Instagram não entrou na fila, e o do LinkedIn já tinha começado a sair. Confira em Publicações antes de publicar de novo.";
   }
