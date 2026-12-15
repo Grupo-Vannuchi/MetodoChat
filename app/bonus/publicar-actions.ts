@@ -10,6 +10,7 @@ import {
   TEXTO_IMAGEM_GUARDADA,
   TEXTO_PEDIDO_INVALIDO,
   textoDaPublicacaoMandada,
+  textoDaPublicacaoNasDuasRedes,
   textoDaRecusaDaPublicacaoDoCarrossel,
   type AvisoDaImagem,
   type AvisoDaPublicacao,
@@ -84,6 +85,10 @@ export async function guardarImagemDoSlide(pedido: unknown): Promise<AvisoDaImag
 /**
  * PUBLICAR OU AGENDAR. A hora é lida pelas mesmas funções puras do /publicar (o "agora" ou a data e
  * hora com o fuso do navegador), e o resto é o processo.
+ *
+ * O LINKEDIN (docs/specs/2026-12-14-linkedin-no-carrossel-do-gerador.md): o pedido o leva só com a caixinha marcada,
+ * com o texto próprio (vazio, vai a legenda). Ausente ou nulo, o pedido é o de antes, só o Instagram; torto, é
+ * recusado. A caixinha, a conta e a conexão são conferidas de novo no processo, e nada disso vem do navegador.
  */
 export async function publicarCarrossel(pedido: unknown): Promise<AvisoDaPublicacao> {
   await exigirSessao();
@@ -99,8 +104,10 @@ export async function publicarCarrossel(pedido: unknown): Promise<AvisoDaPublica
     const r = registro(a);
     return { numero: inteiro(r.numero), caminho: r.caminho, versao: r.versao };
   });
-  const r = await publicarNaFila({ id: p.id, quando: momento.quando, artes, contas: await cabecalhosDoLogin(), inicioDaFuncaoMs });
-  return r.ok
-    ? { tom: "ok", texto: textoDaPublicacaoMandada(!r.jaVale), em }
-    : { tom: "erro", texto: textoDaRecusaDaPublicacaoDoCarrossel(r.recusa), em };
+  const pedidoDoLinkedin = p.linkedin === undefined || p.linkedin === null ? null : registro(p.linkedin);
+  if (pedidoDoLinkedin && typeof pedidoDoLinkedin.texto !== "string") return { tom: "erro", texto: TEXTO_PEDIDO_INVALIDO, em };
+  const linkedin = pedidoDoLinkedin && { texto: String(pedidoDoLinkedin.texto) };
+  const r = await publicarNaFila({ id: p.id, quando: momento.quando, artes, contas: await cabecalhosDoLogin(), linkedin, inicioDaFuncaoMs });
+  if (!r.ok) return { tom: "erro", texto: textoDaRecusaDaPublicacaoDoCarrossel(r.recusa), em };
+  return { tom: "ok", texto: r.linkedin ? textoDaPublicacaoNasDuasRedes(!r.jaVale) : textoDaPublicacaoMandada(!r.jaVale), em };
 }

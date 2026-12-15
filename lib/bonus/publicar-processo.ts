@@ -2,6 +2,9 @@ import "server-only";
 import { pastaDaConta, tetoDoBucket } from "@/lib/bucket";
 import { publicacaoKey } from "@/lib/dedupe";
 import { enqueuePublicacao, type ResultadoDaPublicacao } from "@/lib/engine";
+import { resumoDaConexao } from "@/lib/linkedin-conexoes";
+import { desfazerLinhaDoLinkedin, enqueuePublicacaoNoLinkedin, type ResultadoDoLinkedin } from "@/lib/linkedin-fila";
+import { novoIdDoEnvio, problemaDoTextoDoLinkedin, textoDaRecusaNoLinkedin } from "@/lib/linkedin-publicacao";
 import {
   decisaoDeAssinatura,
   problemaDaLegenda,
@@ -9,7 +12,8 @@ import {
   textoDaRecusaDaPublicacao,
   textoDoProblemaDaLegenda,
 } from "@/lib/publicacao";
-import { drainQueue } from "@/lib/queue-drain";
+import { armarOTiqueDaLinha, drainQueue } from "@/lib/queue-drain";
+import { textoQueVaiAoLinkedin } from "@/lib/redes-do-post";
 import { resolverConta, type ContaDoCabecalho } from "./arte-conta";
 import { comEspaco, ehCapa, escolhasDaArte, type EscolhasDaArte } from "./arte-escolhas";
 import { slidesDoTexto, type SlideParaArte } from "./arte-slides";
@@ -18,16 +22,33 @@ import type { LinhaDoCarrossel } from "./carrossel-linha";
 import { lerCarrossel } from "./carrossel-repositorio";
 import { textoDaLinhaDoCarrossel } from "./carrossel-tela";
 import type { TextoDoCarrossel } from "./carrossel-texto";
-import { apagarSemDerrubar, assinarCaminho, copiarTodasParaAFila } from "./publicar-bucket";
+import {
+  apagarSemDerrubar,
+  assinarCaminho,
+  copiarTodasParaAFila,
+  copiarTodasParaOLinkedin,
+  type CopiaDoLinkedin,
+} from "./publicar-bucket";
 import { slidesQueSaemCortados } from "./publicar-cabimento";
 import { publicacaoLivre } from "./publicar-estado";
+import {
+  caixinhaDoLinkedin,
+  formaNoLinkedinDoCarrossel,
+  linkedinNaTela,
+  linkedinTravado,
+  recusaDaCaixinhaDoLinkedin,
+  type LinkedinNaTela,
+} from "./publicar-linkedin";
 import {
   caminhosNaFila,
   desfazerReserva,
   estadoDoCarrossel,
+  estadosDoLinkedin,
   gravarImagemDoSlide,
+  guardarLinhaDoLinkedin,
   marcarEnfileirada,
   reservarPublicacao,
+  tirarLinhaDoLinkedin,
 } from "./publicar-repositorio";
 import {
   capaDaArte,
@@ -195,7 +216,15 @@ export type ArteSubida = { numero: number; caminho: unknown; versao: unknown };
  * "Só texto", que o navegador baixou da rota e subiu em `bonus-fila`, com a versão do desenho (o
  * texto e o caminho da foto). A foto guardada nunca vai para a fila, nem como cópia.
  *
- * `enfileirar` e `drenar` entram por parâmetro só para o teste: em produção são as do /publicar.
+ * O LINKEDIN (docs/specs/2026-12-14-linkedin-no-carrossel-do-gerador.md, "Por dentro"), com a caixinha marcada
+ * (`linkedin`, com o texto próprio, vazio quando vai a legenda), na ordem de Publicações (app/publicar/actions.ts,
+ * `publicarNasDuasRedes`): a caixinha e o texto conferidos antes de gravar; a reserva, que confere a trava do LinkedIn
+ * de novo; as cópias próprias do LinkedIn; a linha dele, com o id guardado no carrossel; e só então a do Instagram.
+ * Se o Instagram não entra, a linha do LinkedIn é desfeita se ainda estiver pendente. No "agora", o clique só arma o
+ * tique da linha do LinkedIn: o dreno do clique não a pega. Sem `linkedin`, tudo é como antes, e a volta também.
+ *
+ * `enfileirar`, `drenar`, `enfileirarNoLinkedin` e `armarOTique` entram por parâmetro só para o teste: em produção são
+ * as do /publicar.
  *
  * `inicioDaFuncaoMs` é o começo da action que publica (a 3a-0; o 223): a hora de parar do dreno é contada dele. O
  * dreno daqui é o de um clique, sem o post do LinkedIn (o 224). Sem o começo, vale a hora desta chamada.
@@ -205,13 +234,18 @@ export async function publicarNaFila(p: {
   quando: Date | null;
   artes: ArteSubida[];
   contas: ContaDoCabecalho[];
+  linkedin?: { texto: string } | null;
   inicioDaFuncaoMs?: number;
   enfileirar?: typeof enqueuePublicacao;
   drenar?: (opcoes: { inicioDaFuncaoMs: number; doClique: boolean }) => Promise<unknown>;
-}): Promise<{ ok: true; quando: Date | null; jaVale: boolean } | Recusa> {
+  enfileirarNoLinkedin?: typeof enqueuePublicacaoNoLinkedin;
+  armarOTique?: (id: string) => Promise<void>;
+}): Promise<{ ok: true; quando: Date | null; jaVale: boolean; linkedin?: true } | Recusa> {
   const inicioDaFuncaoMs = p.inicioDaFuncaoMs ?? Date.now();
   const enfileirar = p.enfileirar ?? enqueuePublicacao;
   const drenar = p.drenar ?? drainQueue;
+  const enfileirarNoLinkedin = p.enfileirarNoLinkedin ?? enqueuePublicacaoNoLinkedin;
+  const armarOTique = p.armarOTique ?? armarOTiqueDaLinha;
   const c = await conferirCarrossel(p.id, p.contas);
   if (!c.ok) return c;
   const total = c.linha.total_slides;
@@ -290,6 +324,34 @@ export async function publicarNaFila(p: {
     return recusa({ motivo: "legenda", texto: textoDoProblemaDaLegenda(problema) });
   }
 
+  // O LINKEDIN, CONFERIDO ANTES DE GRAVAR (a spec, "Por dentro", passo 1): a caixinha de novo, pelas regras do cartão (a
+  // palavra-chave, a trava e a conexão na validade, lida só pelo resumo), e o texto que vai, o próprio ou a legenda. Uma
+  // recusa aqui só tira do bucket as artes que o navegador subiu.
+  const formaNoLinkedin = formaNoLinkedinDoCarrossel(total);
+  let textoDoLinkedin: string | null = null;
+  if (p.linkedin) {
+    const caixinha = caixinhaDoLinkedin({
+      palavra: c.linha.palavra,
+      travado: linkedinTravado(await estadosDoLinkedin(c.linha.arte)),
+      conexao: await resumoDaConexao(c.conta),
+      agoraMs: Date.now(),
+    });
+    if (!caixinha.ligada) {
+      await descartar();
+      return recusa(recusaDaCaixinhaDoLinkedin(caixinha));
+    }
+    const texto = textoQueVaiAoLinkedin({ legenda, textoProprio: p.linkedin.texto });
+    const problemaNoLinkedin = problemaDoTextoDoLinkedin(texto, formaNoLinkedin);
+    if (problemaNoLinkedin) {
+      await descartar();
+      return recusa({
+        motivo: "linkedin",
+        texto: textoDaRecusaNoLinkedin(problemaNoLinkedin === "vazio" ? "texto_vazio" : "texto_longo"),
+      });
+    }
+    textoDoLinkedin = texto;
+  }
+
   // AS CÓPIAS, só dos slides prontos e fora de qualquer transação: segurar a linha enquanto se baixa e
   // sobe até 10 imagens prenderia uma conexão por segundos e travaria os outros salvamentos do carrossel.
   const origens = comImagem
@@ -318,7 +380,8 @@ export async function publicarNaFila(p: {
       ]),
     },
     chave,
-    caminhos
+    caminhos,
+    { linkedin: textoDoLinkedin !== null }
   );
   if (!reserva.ok) {
     await descartar(Object.values(copiadas.copias));
@@ -332,6 +395,71 @@ export async function publicarNaFila(p: {
     await apagarSemDerrubar(reserva.velha.caminhos.filter((x) => !daVelhaNaFila.includes(x) && !caminhos.includes(x)));
   }
 
+  // O LINKEDIN, ANTES DO INSTAGRAM (a spec, "Por dentro", passos 3 e 4). AS CÓPIAS são próprias, porque o dreno apaga
+  // a mídia de cada linha depois de publicar, e saem das mesmas origens das do Instagram, nunca das cópias dele: do
+  // slide pronto, a imagem guardada; do que sai com a arte do Chat, a arte que o navegador subiu. A LINHA leva as
+  // cópias, e a chave pelos caminhos do Instagram, como em Publicações: cada tentativa faz cópias novas. O id dela vai
+  // para o carrossel (`arte.linkedin.linhas`) antes de a do Instagram entrar. Em qualquer falha daqui, nada fica: a
+  // reserva é desfeita, e as cópias das duas redes e as artes saem do bucket.
+  let linkedin: { id: string; jaVale: boolean; copias: string[] } | null = null;
+  if (textoDoLinkedin !== null) {
+    const copiasDoLinkedin = await copiarTodasParaOLinkedin(
+      c.slides.map((s) =>
+        desenhados.includes(s.numero)
+          ? { numero: s.numero, caminho: artes.get(s.numero) as string, pronto: false }
+          : { numero: s.numero, caminho: imagens[s.numero].caminho, pronto: true }
+      ),
+      c.conta,
+      formaNoLinkedin
+    );
+    if (!copiasDoLinkedin.ok) {
+      await desfazerReserva(p.id, chave);
+      await descartar(Object.values(copiadas.copias));
+      return recusa(recusaDaCopiaDoLinkedin(copiasDoLinkedin));
+    }
+    const copias = c.slides.map((s) => copiasDoLinkedin.copias[s.numero]);
+    const desfazerTudo = async () => {
+      await desfazerReserva(p.id, chave);
+      await descartar([...Object.values(copiadas.copias), ...copias]);
+    };
+    let li: ResultadoDoLinkedin = { entrou: false };
+    try {
+      li = await enfileirarNoLinkedin(
+        c.conta,
+        { forma: formaNoLinkedin, caminhos: copias, texto: textoDoLinkedin, idDoEnvio: novoIdDoEnvio() },
+        p.quando,
+        { caminhosDaChave: caminhos }
+      );
+    } catch {
+      li = { entrou: false };
+    }
+    if (!li.entrou) {
+      await desfazerTudo();
+      return recusa({ motivo: "fila" });
+    }
+    let guardou = false;
+    try {
+      guardou = await guardarLinhaDoLinkedin(p.id, chave, li.id);
+    } catch {
+      guardou = false;
+    }
+    if (!guardou) {
+      let desfez = false;
+      try {
+        desfez = await desfazerLinhaDoLinkedin(li.id);
+      } catch {
+        desfez = false;
+      }
+      if (desfez) {
+        await desfazerTudo();
+        return recusa({ motivo: "fila" });
+      }
+      // O RESÍDUO, ESCRITO NO PLANO: o id não foi guardado e a linha já tinha saído da espera. O post do LinkedIn segue,
+      // e o do Instagram também; só a trava e o estado no cartão não o veem.
+    }
+    linkedin = { id: li.id, jaVale: li.jaVale, copias };
+  }
+
   let r: ResultadoDaPublicacao = { entrou: false };
   try {
     r = await enfileirar(c.conta, { forma, caminhos, legenda: reserva.legenda }, p.quando);
@@ -341,9 +469,31 @@ export async function publicarNaFila(p: {
     r = { entrou: false };
   }
   if (!r.entrou) {
+    // O INSTAGRAM QUE NÃO ENTROU, COM O LINKEDIN JÁ NA FILA (achados 192 e 199, como em Publicações): a linha do
+    // LinkedIn é desfeita só se ainda estiver pendente, e só então as cópias dela saem e o id sai da lista. Se um dreno
+    // já a pegou, ela segue com as cópias, o id fica na lista (a trava a segura), e a recusa diz isso.
+    let seguiu = false;
+    if (linkedin) {
+      let desfez = false;
+      try {
+        desfez = await desfazerLinhaDoLinkedin(linkedin.id);
+      } catch {
+        desfez = false;
+      }
+      if (desfez) {
+        await apagarSemDerrubar(linkedin.copias);
+        try {
+          await tirarLinhaDoLinkedin(p.id, linkedin.id);
+        } catch {
+          // A linha desfeita fica na lista como cancelada, e cancelada não trava.
+        }
+      } else {
+        seguiu = true;
+      }
+    }
     await desfazerReserva(p.id, chave);
     await descartar(Object.values(copiadas.copias));
-    return recusa({ motivo: "fila" });
+    return recusa(seguiu ? { motivo: "linkedin_seguiu" } : { motivo: "fila" });
   }
 
   // A MARCA DE ENFILEIRADA (achado 75). Se ela falhar, o post já está na fila e a resposta é de
@@ -358,6 +508,11 @@ export async function publicarNaFila(p: {
   // banco não ganha tique, e sem a drenagem o post sairia no próximo tique de outra coisa. Quem diz que
   // já vale é o banco, e não `quando === null`: o "depois" no minuto corrente nasce vencido (achado
   // 99). O que ainda não vale não drena.
+  //
+  // O LINKEDIN NÃO SAI NESTE CLIQUE (a spec, "O que não virou caixa"): o documento pede uma passada que não cabe aqui.
+  // O clique só arma o tique da linha dele, como o vídeo de Publicações, e o dreno do clique abaixo não a pega. A
+  // linha agendada já ganhou o tique dela ao entrar.
+  if (linkedin?.jaVale) await armarOTique(linkedin.id);
   if (r.jaVale) {
     try {
       await drenar({ inicioDaFuncaoMs, doClique: true });
@@ -365,5 +520,38 @@ export async function publicarNaFila(p: {
       // A trava atômica do dreno garante que o próximo recupera; o estado na página diz "publicando".
     }
   }
-  return { ok: true, quando: p.quando, jaVale: r.jaVale };
+  return { ok: true, quando: p.quando, jaVale: r.jaVale, ...(linkedin ? { linkedin: true as const } : {}) };
+}
+
+/** A recusa da cópia do LinkedIn, na língua do cartão: o teto nomeia o maior slide pronto, ou nenhum (o achado 731). */
+function recusaDaCopiaDoLinkedin(c: Extract<CopiaDoLinkedin, { ok: false }>): RecusaDaPublicacaoDoCarrossel {
+  switch (c.motivo) {
+    case "copia":
+      return { motivo: "copia", numero: c.numero };
+    case "jpeg":
+      return { motivo: "linkedin_jpeg", numero: c.numero };
+    case "grande":
+      return c.maior ? { motivo: "linkedin_grande", numero: c.maior.numero, bytes: c.maior.bytes } : { motivo: "linkedin_grande", numero: null };
+  }
+}
+
+/**
+ * O LINKEDIN DO CARROSSEL PARA A PÁGINA (o cartão Publicar): a caixinha, a forma, a legenda e o estado do último post,
+ * pelas regras de publicar-linkedin.ts, que o servidor confere de novo no publicar. A conexão vem só pelo resumo, o
+ * nome e o vencimento, nunca com a autorização (tests/linkedin-token-fora-do-cliente.test.ts). Sem o carrossel pronto,
+ * ou sem a conta gravada, `null`: o cartão não mostra o LinkedIn.
+ */
+export async function linkedinDoCarrossel(linha: LinhaDoCarrossel): Promise<LinkedinNaTela | null> {
+  const texto = linha.estado === "pronto" ? textoDaLinhaDoCarrossel(linha) : null;
+  const { conta } = escolhasDaArte(linha.arte, linha.total_slides);
+  if (!texto || !conta) return null;
+  const [estados, conexao] = await Promise.all([estadosDoLinkedin(linha.arte), resumoDaConexao(conta)]);
+  return linkedinNaTela({
+    palavra: linha.palavra,
+    total: linha.total_slides,
+    legenda: texto.legenda.trim(),
+    conexao,
+    estados,
+    agora: new Date(),
+  });
 }

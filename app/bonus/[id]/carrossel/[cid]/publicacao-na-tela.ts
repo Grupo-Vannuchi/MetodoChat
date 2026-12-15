@@ -1,5 +1,6 @@
 import type { OrigemDaConta } from "@/lib/bonus/arte-conta";
 import type { AvisoDoPedidoDeImagem } from "@/lib/bonus/imagem-textos";
+import type { LinkedinNaTela } from "@/lib/bonus/publicar-linkedin";
 import type { JeitoDaImagem } from "@/lib/bonus/publicar-regras";
 import type { AvisoDaImagem, AvisoDaPublicacao, RespostaDaAssinatura } from "@/lib/bonus/publicar-textos";
 import type { TomDoQuadro } from "@/lib/bonus/textos";
@@ -46,4 +47,10 @@ export type PublicacaoNaTela = {
   avisoDoFunil?: string | null;
   /** O criador de imagem (Etapa 6). */
   imagemGerada?: ImagemGeradaNaTela;
+  /**
+   * O LINKEDIN NO CARTÃO (docs/specs/2026-12-14-linkedin-no-carrossel-do-gerador.md): a caixinha, a forma, a legenda e
+   * o estado do último post, decididos no servidor (`linkedinDoCarrossel`). Sem ele, o cartão é o de antes, só com o
+   * Instagram.
+   */
+  linkedin?: LinkedinNaTela | null;
 };

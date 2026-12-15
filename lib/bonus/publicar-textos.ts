@@ -1,6 +1,8 @@
 import type { Aviso } from "@/lib/avisos";
 import { fmtDate } from "@/lib/format";
+import { TETO_DO_CARROSSEL_NO_LINKEDIN_BYTES } from "@/lib/linkedin-publicacao";
 import type { EstadoDaPublicacao, FaltaParaPublicar } from "./publicar-estado";
+import type { EstadoNoLinkedin } from "./publicar-linkedin";
 import type { JeitoDaImagem, ProblemaDaFoto, ProblemaDaProporcao } from "./publicar-regras";
 import type { TipoDoRotulo } from "./tela";
 import type { TomDoQuadro } from "./textos";
@@ -222,6 +224,71 @@ export function textoDoProblemaDaCapa(p: ProblemaDaFoto): string {
   }
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// O LINKEDIN NO CARROSSEL DO GERADOR (docs/specs/2026-12-14-linkedin-no-carrossel-do-gerador.md). As regras moram
+// em publicar-linkedin.ts; as frases, aqui.
+// ---------------------------------------------------------------------------------------------------------------
+
+/** A caixinha desligada no carrossel com palavra-chave (a caixa "Palavra", 14/12): a frase da spec. */
+export const FRASE_DO_LINKEDIN_COM_PALAVRA =
+  "Este carrossel tem palavra-chave, e no LinkedIn o painel não responde o comentário da palavra. Só o carrossel sem palavra vai ao LinkedIn.";
+
+/**
+ * A caixinha desligada depois que o post do LinkedIn saiu ou entrou na fila (a caixa "Trava", 14/12): a frase da
+ * caixa. Ela liga de novo quando todo post do LinkedIn deste carrossel falhou ou foi cancelado.
+ */
+export const FRASE_DO_LINKEDIN_QUE_JA_SAIU = "O post do LinkedIn deste carrossel já saiu ou está na fila. Publique de novo só no Instagram.";
+
+/** Embaixo da caixinha ligada, o perfil em que o post sai: a frase de Publicações (app/publicar/enviador.tsx). */
+export function textoDoPerfilNoLinkedin(nome: string): string {
+  return `No LinkedIn, o post sai no perfil de ${nome}.`;
+}
+
+/**
+ * O ESTADO DO POST DO LINKEDIN NO CARTÃO, embaixo do estado do Instagram, e nunca no lugar dele. O publicando diz "em
+ * alguns minutos" (um desvio da spec, que dizia "em instantes"): o clique só arma o tique da linha, que espera ao
+ * menos 20 s, e o documento do carrossel pode pedir mais de uma passada.
+ */
+export function textoDoEstadoNoLinkedin(e: EstadoNoLinkedin): string {
+  switch (e.tipo) {
+    case "agendado":
+      return `No LinkedIn, o post está agendado para ${fmtDate(e.quando)} (horário de Brasília).`;
+    case "publicando":
+      return "No LinkedIn, o post está na fila e sai em alguns minutos. Recarregue a página para ver.";
+    case "publicado":
+      return e.em ? `No LinkedIn, o post saiu em ${fmtDate(e.em)}.` : "No LinkedIn, o post saiu.";
+    case "falhou":
+      return e.motivo
+        ? `No LinkedIn, o post não saiu: ${e.motivo.replace(/\.$/, "")}.`
+        : "No LinkedIn, o post não saiu, e a fila não disse o motivo.";
+    case "cancelado":
+      return "No LinkedIn, o post foi cancelado e não saiu.";
+    case "sumido":
+      return "No LinkedIn, o registro do post saiu da fila. A conta foi desconectada? A caixinha do LinkedIn segue desligada, para não publicar duas vezes.";
+    case "desconhecido":
+      return "No LinkedIn, o post está num estado que o Chat não reconhece. A caixinha do LinkedIn segue desligada: avise quem cuida do Chat.";
+  }
+}
+
+/** A cor do estado do LinkedIn, pela régua do Instagram (`tomDoEstadoDaPublicacao`). */
+export function tomDoEstadoNoLinkedin(e: EstadoNoLinkedin): TomDoQuadro {
+  switch (e.tipo) {
+    case "agendado":
+    case "publicado":
+      return "ok";
+    case "publicando":
+    case "cancelado":
+      return "atencao";
+    default:
+      return "erro";
+  }
+}
+
+const TETO_DO_LINKEDIN_EM_MB = TETO_DO_CARROSSEL_NO_LINKEDIN_BYTES / (1024 * 1024);
+
+/** "3,5" para 3,5 MB: o tamanho do maior slide na frase do teto do LinkedIn. */
+const emMb = (bytes: number) => (bytes / (1024 * 1024)).toFixed(1).replace(".", ",");
+
 /** As recusas de assinar, guardar e publicar (publicar-processo.ts). */
 export type RecusaDaPublicacaoDoCarrossel =
   | { motivo: "nao_pronto" }
@@ -249,7 +316,17 @@ export type RecusaDaPublicacaoDoCarrossel =
   | { motivo: "copia"; numero: number }
   | { motivo: "mudou" }
   | { motivo: "fila" }
-  | { motivo: "armazenamento"; texto: string };
+  | { motivo: "armazenamento"; texto: string }
+  // O LINKEDIN NO CARROSSEL DO GERADOR: a caixinha que o servidor confere de novo (a palavra, a trava e a conexão ou o
+  // texto), a cópia que o PDF não aceita (o JPEG e o teto), e o Instagram que falhou com o LinkedIn já saindo.
+  | { motivo: "linkedin_com_palavra" }
+  | { motivo: "linkedin_travado" }
+  | { motivo: "linkedin"; texto: string }
+  | { motivo: "linkedin_jpeg"; numero: number }
+  | { motivo: "linkedin_grande"; numero: number; bytes: number }
+  // O teto sem slide pronto (achado 731): todos saem com a arte do Chat, e a frase não pede para subir nada.
+  | { motivo: "linkedin_grande"; numero: null }
+  | { motivo: "linkedin_seguiu" };
 
 export function textoDaRecusaDaPublicacaoDoCarrossel(r: RecusaDaPublicacaoDoCarrossel): string {
   switch (r.motivo) {
@@ -304,6 +381,22 @@ export function textoDaRecusaDaPublicacaoDoCarrossel(r: RecusaDaPublicacaoDoCarr
       return "Não consegui pôr o post na fila. Nada foi publicado; tente de novo.";
     case "armazenamento":
       return `Não consegui falar com o armazenamento das imagens: ${r.texto.replace(/\.$/, "")}.`;
+    case "linkedin_com_palavra":
+      return FRASE_DO_LINKEDIN_COM_PALAVRA;
+    case "linkedin_travado":
+      return FRASE_DO_LINKEDIN_QUE_JA_SAIU;
+    case "linkedin":
+      return r.texto;
+    case "linkedin_jpeg":
+      return `Nada foi publicado: a imagem do slide ${r.numero} é um JPEG que o PDF do LinkedIn não aceita. Suba esse slide de novo em PNG, ou desmarque o LinkedIn para publicar só no Instagram.`;
+    case "linkedin_grande":
+      // O achado 731: a frase nomeia o maior slide PRONTO, a imagem que a pessoa subiu e pode subir de novo menor. Sem
+      // slide pronto, todos saem com a arte do Chat, e ela não pede para subir nada.
+      return r.numero === null
+        ? `Nada foi publicado: as imagens dos slides passam de ${TETO_DO_LINKEDIN_EM_MB} MB juntas, o limite do LinkedIn neste painel. Desmarque o LinkedIn para publicar só no Instagram.`
+        : `Nada foi publicado: as imagens dos slides passam de ${TETO_DO_LINKEDIN_EM_MB} MB juntas, o limite do LinkedIn neste painel. A maior imagem que você subiu é a do slide ${r.numero}, com ${emMb(r.bytes)} MB: suba esse slide de novo menor, ou desmarque o LinkedIn para publicar só no Instagram.`;
+    case "linkedin_seguiu":
+      return "O post do Instagram não entrou na fila, e o do LinkedIn já tinha começado a sair. Confira em Publicações antes de publicar de novo.";
   }
 }
 
@@ -315,6 +408,16 @@ export function textoDaPublicacaoMandada(agendada: boolean): string {
   return agendada
     ? "Agendado. O post está no calendário do /publicar."
     : "Na fila do /publicar. O Instagram leva até um minuto para mostrar o post.";
+}
+
+/**
+ * O "Publicar" com o LinkedIn marcado deu certo: os dois posts estão na fila, com a mesma hora. O do LinkedIn sai "em
+ * alguns minutos" (o desvio 5 da spec). A frase de uma rede só (`textoDaPublicacaoMandada`) não muda.
+ */
+export function textoDaPublicacaoNasDuasRedes(agendada: boolean): string {
+  return agendada
+    ? "Agendado no Instagram e no LinkedIn. Os dois posts estão no calendário do /publicar."
+    : "Na fila do /publicar. O Instagram leva até um minuto para mostrar o post, e o do LinkedIn sai em alguns minutos.";
 }
 
 /** A resposta de assinar: o caminho e a URL assinada, ou a frase da recusa. */

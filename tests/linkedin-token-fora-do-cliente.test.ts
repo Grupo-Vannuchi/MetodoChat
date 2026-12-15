@@ -41,19 +41,22 @@ describe("a autorização do LinkedIn fica no servidor", () => {
 
   it("só estes arquivos importam o repositório da conexão", () => {
     const importam = CODIGO.filter((rel) => IMPORTA_O_REPOSITORIO.test(ler(rel)));
-    // A parte 2a: a tela de compor e a action de publicar leem só o resumo (a disponibilidade do LinkedIn).
+    // A parte 2a: a tela de compor e a action de publicar leem só o resumo (a disponibilidade do LinkedIn). O LinkedIn
+    // no carrossel do gerador (docs/specs/2026-12-14-linkedin-no-carrossel-do-gerador.md): o processo da publicação do
+    // carrossel também, para a caixinha do cartão e a conferência de novo no publicar.
     expect(importam).toEqual([
       "app/publicar/actions.ts",
       "app/publicar/novo/page.tsx",
       "app/setup/actions.ts",
       "app/setup/page.tsx",
+      "lib/bonus/publicar-processo.ts",
       "lib/convites-repositorio.ts",
       "lib/linkedin-fila.ts",
     ]);
   }, 60_000);
 
-  it("a tela de compor e a action de publicar leem só o resumo", () => {
-    for (const rel of ["app/publicar/actions.ts", "app/publicar/novo/page.tsx"]) {
+  it("a tela de compor, a action de publicar e o processo do carrossel leem só o resumo", () => {
+    for (const rel of ["app/publicar/actions.ts", "app/publicar/novo/page.tsx", "lib/bonus/publicar-processo.ts"]) {
       const fonte = ler(rel);
       expect(fonte, rel).toMatch(/\bresumoDaConexao\(/);
       expect(fonte, rel).not.toMatch(/conexaoDaConta|access_token|accessToken/);
