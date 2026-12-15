@@ -29,7 +29,7 @@ A função que deu origem ao projeto é **"comentário vira DM"**: alguém comen
 | **Conversas** (`/conversas`) | A caixa de entrada das DMs, com as não lidas. |
 | **Contatos** (`/contatos`) | Quem interagiu, com categoria, campos coletados, busca pelo ramo e exportação em CSV, inclusive a planilha de prospecção. As planilhas saem sem o @ e o nome do perfil. |
 | **Publicações** (`/publicar`) | Compor e agendar posts: imagem, carrossel, reels e story no Instagram; texto, imagem, carrossel (como PDF) e vídeo no LinkedIn. Um post pode sair só numa rede ou nas duas. E baixar as fotos e os vídeos de um post da conta pelo link. |
-| **Bônus e carrosséis** (`/bonus`, `/carrosseis`) | O gerador com IA: escreve o bônus (prompt) e o carrossel, gera a arte e a capa, publica o bônus no Método Labs (outro projeto da casa) e o carrossel no Instagram. |
+| **Bônus e carrosséis** (`/bonus`, `/carrosseis`) | O gerador com IA: escreve o bônus (prompt) e o carrossel, gera a arte e a capa, publica o bônus no Método Labs (outro projeto da casa) e o carrossel no Instagram e, sem palavra-chave, também no LinkedIn. |
 | **Desempenho** (`/desempenho`) | Responde "está funcionando?": as mensagens entregues e a fila. |
 | **Atividade** (`/eventos`) | O registro do que aconteceu. |
 | **Produtos** (`/produtos`) | Uma vitrine de produtos, com a lista em `lib/produtos.ts`. |
@@ -213,8 +213,7 @@ O Vinícius, autor da maior parte do código, deixou cinco pontos sobre o que fa
 
 ### O que vem a seguir, nesta ordem
 
-1. **O LinkedIn no carrossel do gerador:** hoje o carrossel do gerador sai só no Instagram.
-2. **As outras redes.** Uma pesquisa de 06/11, ainda a conferir, aponta que o TikTok veta ferramenta de agência, que o X cobra por post e que o YouTube só aceita vídeo. Cada rede começa por um desenho com o Victor.
+1. **As outras redes.** Uma pesquisa de 06/11, ainda a conferir, aponta que o TikTok veta ferramenta de agência, que o X cobra por post e que o YouTube só aceita vídeo. Cada rede começa por um desenho com o Victor.
 
 ### O que está anotado e ainda aberto
 
