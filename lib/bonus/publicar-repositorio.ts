@@ -8,6 +8,7 @@ import type { LinhaDoCarrossel } from "./carrossel-linha";
 import { textoDaLinhaDoCarrossel } from "./carrossel-tela";
 import { ehIdDeBonus } from "./pedido";
 import { estadoDaPublicacao, publicacaoLivre, type EstadoDaPublicacao, type LinhaDaFila } from "./publicar-estado";
+import { estadoNoLinkedin, linhasDoLinkedinDaArte, linkedinTravado, type EstadoNoLinkedin } from "./publicar-linkedin";
 import {
   capaDaArte,
   ehCaminhoDoDestino,
@@ -50,6 +51,37 @@ export async function estadoDaPublicacaoNa(consulta: Consulta, arte: unknown): P
 /** O estado para a página, fora de transação. */
 export async function estadoDoCarrossel(arte: unknown): Promise<EstadoDaPublicacao> {
   return estadoDaPublicacaoNa(sql(), arte);
+}
+
+/**
+ * OS ESTADOS DOS POSTS DO LINKEDIN de um carrossel (docs/specs/2026-12-14-linkedin-no-carrossel-do-gerador.md), pela
+ * `arte` dele: cada id de `arte.linkedin.linhas` é lido na fila, só do tipo `publicacao_linkedin`, na ordem da lista e
+ * com o relógio do banco. A linha que não existe mais é a que sumiu. A lista estranha não lê nada, e trava.
+ */
+export async function estadosDoLinkedinNa(consulta: Consulta, arte: unknown): Promise<EstadoNoLinkedin[] | "estranha"> {
+  const ids = linhasDoLinkedinDaArte(arte);
+  if (ids === "estranha") return "estranha";
+  if (ids.length === 0) return [];
+  const linhas = (await consulta.query(
+    `select now() as agora, q.id, q.status, q.not_before, q.sent_at, q.error
+       from unnest($1::uuid[]) with ordinality as l(id, ordem)
+       left join queue q on q.id = l.id and q.kind = 'publicacao_linkedin'
+      order by l.ordem`,
+    [ids]
+  )) as ({ agora: Date } & Partial<LinhaDaFila>)[];
+  return linhas.map((r) =>
+    estadoNoLinkedin(
+      r.id
+        ? { id: r.id, status: r.status ?? "", not_before: r.not_before as Date, sent_at: r.sent_at ?? null, error: r.error ?? null }
+        : null,
+      r.agora
+    )
+  );
+}
+
+/** Os estados do LinkedIn para a página e para a conferência de antes das cópias, fora de transação. */
+export async function estadosDoLinkedin(arte: unknown): Promise<EstadoNoLinkedin[] | "estranha"> {
+  return estadosDoLinkedinNa(sql(), arte);
 }
 
 type Recusa = { ok: false; recusa: RecusaDaPublicacaoDoCarrossel };
@@ -135,12 +167,17 @@ export type ConferidoParaPublicar = {
  * e copiados; grava `arte.publicacao` com a chave e os caminhos, e `reservada_em` pelo relógio do
  * banco. Devolve a legenda salva, que é a que vai para a fila, e a reserva velha que nunca entrou na
  * fila, para os caminhos dela saírem do bucket.
+ *
+ * COM O LINKEDIN MARCADO (`{ linkedin: true }`), a trava do LinkedIn é conferida de novo aqui, pela mesma transação:
+ * o processo já a conferiu antes das cópias, e esta fecha a janela entre aquela e a reserva (dois cliques quase
+ * juntos, com o Instagram do primeiro falhando depois de a linha do LinkedIn dele já ter saído).
  */
 export async function reservarPublicacao(
   id: string,
   conferido: ConferidoParaPublicar,
   chave: string,
-  caminhos: string[]
+  caminhos: string[],
+  opcoes: { linkedin?: boolean } = {}
 ): Promise<{ ok: true; legenda: string; velha: PublicacaoGuardada | null } | Recusa> {
   if (!ehIdDeBonus(id)) return recusa({ motivo: "nao_pronto" });
   return sql().begin(async (tx) => {
@@ -149,6 +186,7 @@ export async function reservarPublicacao(
     if (!linha || !texto) return recusa({ motivo: "nao_pronto" });
     const estado = await estadoDaPublicacaoNa(tx, linha.arte);
     if (!publicacaoLivre(estado)) return recusa({ motivo: "travado", estado });
+    if (opcoes.linkedin && linkedinTravado(await estadosDoLinkedinNa(tx, linha.arte))) return recusa({ motivo: "linkedin_travado" });
     const escolhas = escolhasDaArte(linha.arte, linha.total_slides);
     const imagens = imagensDaArte(linha.arte, linha.total_slides);
     const atuais: Record<number, string> = {};
@@ -190,4 +228,28 @@ export async function desfazerReserva(id: string, chave: string): Promise<void> 
     id,
     chave,
   ]);
+}
+
+/**
+ * GUARDA A LINHA DO LINKEDIN NO CARROSSEL, no fim de `arte.linkedin.linhas` (a trava e o estado no cartão), só se a
+ * reserva ainda for a desta tentativa: o mesmo `where` da marca de enfileirada. Devolve falso quando não guardou.
+ */
+export async function guardarLinhaDoLinkedin(id: string, chave: string, filaId: string): Promise<boolean> {
+  const linhas = (await sql().query(
+    `update carrosseis_gerados
+        set arte = arte || jsonb_build_object('linkedin', jsonb_build_object('linhas',
+              coalesce(arte->'linkedin'->'linhas', '[]'::jsonb) || to_jsonb($3::text)))
+      where id = $1 and arte->'publicacao'->>'chave' = $2 returning id`,
+    [id, chave, filaId]
+  )) as { id: string }[];
+  return linhas.length > 0;
+}
+
+/** Tira a linha do LinkedIn da lista do carrossel, quando ela foi desfeita antes de sair: ela nunca entrou de fato. */
+export async function tirarLinhaDoLinkedin(id: string, filaId: string): Promise<void> {
+  await sql().query(
+    `update carrosseis_gerados set arte = jsonb_set(arte, '{linkedin,linhas}', (arte->'linkedin'->'linhas') - $2::text)
+      where id = $1 and jsonb_typeof(arte->'linkedin'->'linhas') = 'array'`,
+    [id, filaId]
+  );
 }
