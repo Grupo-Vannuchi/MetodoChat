@@ -85,8 +85,10 @@ function gruposDoMenu(administrador: boolean) {
 export type LoginDoMenu = { nome: string; administrador: boolean };
 
 // Páginas sem painel (login, páginas públicas exigidas pela Meta e o link de
-// convite, que o cliente abre sem a senha do painel)
-const PUBLIC_PATHS = ["/entrar", "/privacidade", "/exclusao-de-dados", "/convite"];
+// convite, que o cliente abre sem a senha do painel). A /sobre e a /termos são as
+// páginas abertas que o app do Google pede (docs/specs/2026-12-17-youtube.md, §1).
+// tests/paginas-abertas.test.ts confere que esta lista é a das páginas do proxy.ts.
+const PUBLIC_PATHS = ["/entrar", "/privacidade", "/exclusao-de-dados", "/convite", "/sobre", "/termos"];
 
 // A ROTA DO EDITOR, que recebe a janela inteira: nada de menu, nada de `max-w`,
 // nada de padding. Enquanto se edita, o quadro é o aplicativo — e ele traz a
