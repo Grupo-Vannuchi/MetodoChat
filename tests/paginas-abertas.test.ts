@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
@@ -48,4 +48,13 @@ describe("as páginas abertas", () => {
   it("as páginas que o porteiro abre são as que a casca desenha sem o menu", () => {
     expect([...lista("app/app-shell.tsx", "PUBLIC_PATHS")].sort()).toEqual(paginasDoPorteiro().sort());
   });
+
+  // O PORTEIRO ABRE A PASTA INTEIRA (proxy.ts:45): uma rota, uma página filha ou uma action na /sobre ou na /termos
+  // também passaria sem a sessão. A pasta de cada uma tem só a página, e a página não tem action nem formulário.
+  it("a pasta da /sobre e a da /termos têm só a página, sem rota, sem página filha e sem action", () => {
+    for (const pasta of ["app/sobre", "app/termos"]) {
+      expect(readdirSync(`${RAIZ}/${pasta}`, { recursive: true }).map(String).sort(), pasta).toEqual(["page.tsx"]);
+      expect(readFileSync(`${RAIZ}/${pasta}/page.tsx`, "utf8"), pasta).not.toMatch(/use server|<form/);
+    }
+  }, 60_000);
 });
