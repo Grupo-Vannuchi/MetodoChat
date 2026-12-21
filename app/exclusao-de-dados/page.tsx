@@ -35,6 +35,23 @@ export default async function ExclusaoDeDadosPage() {
         de usar a autorização; no LinkedIn, ela vence sozinha em até 60 dias. O administrador também pode
         apagá-los na hora, pelo &quot;Desconectar&quot; da Configuração.
       </p>
+      {/* O YOUTUBE (docs/specs/2026-12-17-youtube.md, §1 e §8): o texto que a auditoria aprovou e a leitura jurídica leu
+          em 21/12/2026 (testes-integracao/paginas-abertas-textos.integracao.ts). A exclusão cancela a autorização no
+          Google, e o Desconectar também (a spec, §3). */}
+      <p>
+        Se você conectou um canal do YouTube a este aplicativo, ele guarda o identificador e o nome do canal, a
+        autorização que o Google entrega e, por até 30 dias depois de cada publicação, o identificador do vídeo e o
+        público com que ele saiu. A exclusão apaga esses dados em até 7 dias e cancela a autorização no Google. O
+        administrador também pode apagá-los na hora, pelo &quot;Desconectar&quot; da Configuração, e você pode tirar o
+        acesso pela página de permissões da sua conta do Google (
+        <a
+          href="https://security.google.com/settings/security/permissions"
+          className="text-tinta underline dark:text-tinta-escuro"
+        >
+          https://security.google.com/settings/security/permissions
+        </a>
+        ). Apagar os dados deste aplicativo não apaga nada no YouTube: os vídeos já publicados continuam no seu canal.
+      </p>
     </article>
   );
 }

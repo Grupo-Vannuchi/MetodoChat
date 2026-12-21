@@ -86,6 +86,14 @@ describe("o texto aprovado, bloco a bloco, na ordem e sem nada a mais", () => {
   it("a /termos", async () => {
     expect(blocos(await desenhar.termos())).toEqual(esperado("termos"));
   });
+
+  it("a política de privacidade, com o YouTube e os cookies", async () => {
+    expect(blocos(await desenhar.privacidade())).toEqual(esperado("privacidade"));
+  });
+
+  it("a exclusão de dados, com o YouTube", async () => {
+    expect(blocos(await desenhar.exclusao())).toEqual(esperado("exclusao"));
+  });
 });
 
 describe("os links e a data", () => {
@@ -99,6 +107,25 @@ describe("os links e a data", () => {
   it("a /termos liga os termos do YouTube, a política e a exclusão", async () => {
     const html = await desenhar.termos();
     for (const href of ["https://www.youtube.com/t/terms", "/privacidade", "/exclusao-de-dados"]) {
+      expect(html, href).toContain(`href="${href}"`);
+    }
+  });
+
+  it("a política liga os termos do YouTube, a política do Google, as permissões do Google e a exclusão", async () => {
+    const html = await desenhar.privacidade();
+    for (const href of [
+      "https://www.youtube.com/t/terms",
+      "https://policies.google.com/privacy",
+      "https://security.google.com/settings/security/permissions",
+      "/exclusao-de-dados",
+    ]) {
+      expect(html, href).toContain(`href="${href}"`);
+    }
+  });
+
+  it("a exclusão liga a política e as permissões do Google", async () => {
+    const html = await desenhar.exclusao();
+    for (const href of ["/privacidade", "https://security.google.com/settings/security/permissions"]) {
       expect(html, href).toContain(`href="${href}"`);
     }
   });

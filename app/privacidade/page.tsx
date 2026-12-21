@@ -43,6 +43,72 @@ export default async function PrivacidadePage() {
         até 60 dias.
       </p>
 
+      {/* O YOUTUBE (docs/specs/2026-12-17-youtube.md, §1, o 777 e o 800): o texto que a auditoria aprovou e a leitura
+          jurídica leu em 21/12/2026, palavra por palavra (testes-integracao/paginas-abertas-textos.integracao.ts). A
+          seção vem antes de o YouTube funcionar no painel: ela diz o que acontece quando o dono conecta um canal, e o
+          app do Google pede a política com ela antes da conexão (a Parte 2). O que o painel guarda e por quanto tempo
+          é o da spec, §2 e §8. */}
+      <h2 className="titulo text-lg font-semibold text-zinc-900 dark:text-zinc-100">YouTube</h2>
+      <p>
+        Quando o dono de um canal do YouTube conecta o canal pelo link de convite, este aplicativo passa a usar os
+        YouTube API Services. Ao conectar, ele aceita os Termos de Serviço do YouTube (
+        <a href="https://www.youtube.com/t/terms" className="text-tinta underline dark:text-tinta-escuro">
+          https://www.youtube.com/t/terms
+        </a>
+        ), e os dados que o Google trata seguem a Política de Privacidade do Google (
+        <a href="https://policies.google.com/privacy" className="text-tinta underline dark:text-tinta-escuro">
+          https://policies.google.com/privacy
+        </a>
+        ).
+      </p>
+      <p>
+        O que o aplicativo guarda: o identificador e o nome do canal e a autorização que o Google entrega. Quando um
+        vídeo é publicado, ele guarda também o identificador do vídeo e o público com que o YouTube o publicou. O
+        título, a descrição e as respostas sobre crianças e sobre IA são escritos pela equipe da conta no painel.
+      </p>
+      <p>
+        Para que: só para enviar ao canal os vídeos que a equipe da conta agenda no painel, mostrar no painel o nome do
+        canal e o andamento de cada envio, e conferir, de tempos em tempos, que a autorização continua valendo.
+      </p>
+      <p>
+        Quem vê: o dono do canal, a equipe da conta que ele autorizou no convite e a operação do painel (o suporte e a
+        auditoria), que vê o andamento dos envios. Os dados do YouTube não são vendidos nem compartilhados com
+        terceiros, fora os serviços que guardam e rodam o painel. O vídeo, o título e a descrição vão só ao YouTube.
+      </p>
+      <p>
+        Por quanto tempo: o identificador do vídeo e o público com que ele saiu são apagados 30 dias depois da
+        publicação. O nome do canal e a autorização são conferidos de novo no Google pelo menos a cada 30 dias. Se a
+        autorização deixar de valer, o aplicativo apaga a conexão do canal na hora em que percebe.
+      </p>
+      <p>Para apagar:</p>
+      <ul className="list-disc space-y-1 pl-5">
+        <li>
+          o administrador usa o &quot;Desconectar&quot; na Configuração: o aplicativo cancela a autorização no Google e
+          apaga na hora os dados do canal;
+        </li>
+        <li>
+          o dono do canal pode tirar o acesso a qualquer momento na página de permissões da conta do Google (
+          <a
+            href="https://security.google.com/settings/security/permissions"
+            className="text-tinta underline dark:text-tinta-escuro"
+          >
+            https://security.google.com/settings/security/permissions
+          </a>
+          ). O aplicativo percebe e apaga os dados do canal em até 30 dias;
+        </li>
+        <li>
+          ou você faz o pedido de exclusão (
+          <a href="/exclusao-de-dados" className="text-tinta underline dark:text-tinta-escuro">
+            /exclusao-de-dados
+          </a>
+          ), atendido em até 7 dias.
+        </li>
+      </ul>
+      <p>
+        Apagar os dados deste aplicativo não apaga nada no YouTube: os vídeos já publicados continuam no canal, e só o
+        dono os apaga pelo YouTube.
+      </p>
+
       <h2 className="titulo text-lg font-semibold text-zinc-900 dark:text-zinc-100">Uso dos dados</h2>
       <p>
         Os dados são usados para enviar as respostas automáticas configuradas pelo administrador e para mostrar o
@@ -59,6 +125,15 @@ export default async function PrivacidadePage() {
       <p>
         Os dados ficam em banco de dados PostgreSQL protegido, acessível apenas pelo servidor do
         aplicativo. O acesso ao painel é protegido por senha.
+      </p>
+
+      {/* OS COOKIES (o 806): a seção vale para a página inteira, e não só para o YouTube. O login do painel grava o
+          cookie da sessão, e o link de convite de todas as redes grava os cookies que concluem a conexão. */}
+      <h2 className="titulo text-lg font-semibold text-zinc-900 dark:text-zinc-100">Cookies</h2>
+      <p>
+        O aplicativo grava cookies no navegador de quem entra no painel e de quem abre um link de convite, só para
+        manter a pessoa conectada e para concluir a conexão da rede com segurança. Ele não usa cookies de anúncio nem
+        de rastreamento.
       </p>
 
       <h2 className="titulo text-lg font-semibold text-zinc-900 dark:text-zinc-100">Exclusão de dados</h2>
