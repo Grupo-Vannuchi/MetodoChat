@@ -18,6 +18,11 @@ const PUBLIC_PREFIXES = [
   "/api/queue/tick",
   "/privacidade",
   "/exclusao-de-dados",
+  // A página inicial aberta e os termos, que o app do Google pede (docs/specs/2026-12-17-youtube.md, §1). A pasta de
+  // cada uma tem só a página, e tests/paginas-abertas.test.ts segura isso: uma rota, uma página filha ou uma action
+  // nelas também seria aberta.
+  "/sobre",
+  "/termos",
   // O link de convite, que o cliente abre sem a senha do painel (docs/specs/2026-11-03-link-de-convite.md).
   "/convite",
   "/entrar",

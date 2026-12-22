@@ -30,7 +30,17 @@ beforeEach(() => {
 
 describe("o porteiro", () => {
   it("deixa os caminhos públicos passarem sem consultar a sessão", async () => {
-    for (const caminho of ["/api/webhook", "/api/cron/daily", "/api/queue/tick", "/api/oauth/callback", "/convite/x", "/entrar"]) {
+    // A /sobre e a /termos, as páginas abertas que o app do Google pede (docs/specs/2026-12-17-youtube.md, §1).
+    for (const caminho of [
+      "/api/webhook",
+      "/api/cron/daily",
+      "/api/queue/tick",
+      "/api/oauth/callback",
+      "/convite/x",
+      "/entrar",
+      "/sobre",
+      "/termos",
+    ]) {
       const r = await proxy(pedido(caminho, SESSAO));
       expect(r.headers.get("location"), caminho).toBeNull();
     }
@@ -46,5 +56,16 @@ describe("o porteiro", () => {
     const com = await proxy(pedido("/setup", SESSAO));
     expect(com.headers.get("location")).toBeNull();
     expect(conferencia.chamadas).toBe(2);
+  });
+
+  // A LISTA ABRE O CAMINHO E O QUE FICA DEBAIXO DELE, e não um prefixo de texto (proxy.ts:45). O que fica debaixo da
+  // /sobre e da /termos é só a própria página (tests/paginas-abertas.test.ts).
+  it("os vizinhos da /sobre e da /termos continuam pedindo a sessão", async () => {
+    const vizinhos = ["/sobrenome", "/sobre-nos", "/termosx", "/termos-antigos"];
+    for (const caminho of vizinhos) {
+      const r = await proxy(pedido(caminho));
+      expect(new URL(r.headers.get("location")!).pathname, caminho).toBe("/entrar");
+    }
+    expect(conferencia.chamadas).toBe(vizinhos.length);
   });
 });
